@@ -14,6 +14,12 @@
   --a1:#ff5a5f;--a2:#e3173e;--warn:#ffb84d;--gold:#ffcf7a;--grad:linear-gradient(135deg,var(--a1),var(--a2));
   --nav:64px;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior-y:none}  /* pas de rechargement natif de Chrome : les gestes sont gérés par l'appli */
+body.fige{overflow:hidden}
+.ptr{position:fixed;left:50%;top:calc(var(--st) + 54px);z-index:15;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--surface2);
+  border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);box-shadow:0 8px 20px #0008;opacity:0;transform:translateY(-60px);pointer-events:none}
+.ptr svg{width:18px;height:18px}.ptr.pret{color:var(--a1)}.ptr.retour{transition:transform .25s,opacity .25s}
+.ptr.charge{opacity:1;transform:translateY(10px);transition:transform .2s}.ptr.charge svg{animation:sp 1s linear infinite}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px}
 body{padding-bottom:calc(var(--nav) + var(--sb) + 12px)}
 body.joue{padding-bottom:calc(var(--nav) + var(--sb) + 80px)}
@@ -121,9 +127,9 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 /* fiche */
 .voile{position:fixed;inset:0;background:#000a;z-index:30;opacity:0;pointer-events:none;transition:opacity .25s}
 .voile.on{opacity:1;pointer-events:auto}
-.fiche{position:fixed;left:0;right:0;bottom:0;z-index:31;max-height:90vh;overflow-y:auto;background:var(--surface);border-radius:22px 22px 0 0;
+.fiche{position:fixed;left:0;right:0;bottom:0;z-index:31;max-height:90vh;overflow-y:auto;overscroll-behavior:contain;background:var(--surface);border-radius:22px 22px 0 0;
   padding:10px 18px calc(24px + var(--sb));transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1)}
-.fiche.on{transform:none}
+.fiche.on{transform:none}.fiche.glisse{transition:none}
 .poignee{width:40px;height:4px;border-radius:4px;background:#ffffff30;margin:2px auto 14px}
 .fiche .fh{display:flex;gap:14px;align-items:flex-end}
 .fiche .fc{width:118px;height:118px;border-radius:12px;overflow:hidden;flex:none;box-shadow:0 12px 30px #000a}
@@ -229,7 +235,7 @@ async function charger(){
     const t=new Set((S.etat&&S.etat.traitees)||[]);S.file=S.file.filter(a=>!t.has(a.id));ls.set("p2r_file",S.file);
     if(S.file.some(a=>!a.envoye))await envoyer();
   }catch(e){S.erreur=navigator.onLine===false?"Hors connexion : dernières recos connues.":String(e.message||e)}
-  S.charge=false;rendre()}
+  S.charge=false;rendre();const p=$("#ptr");if(p){p.className="ptr retour"}}
 async function envoyer(){
   // ajoute les actions en attente à actions.json (le PC les applique dès qu'il est ouvert)
   for(let essai=0;essai<3;essai++){
@@ -315,7 +321,7 @@ function rendre(){
     <main id="main"></main>
     <div class="player" id="player"><div class="pc" id="plC"></div><div class="pi"><div class="t" id="plT"></div><div class="s" id="plS"></div></div><button class="pp" id="plPP">${IC.pause}</button><i class="bar" id="plBar"></i></div>
     <nav class="nav">${[["home",IC.home,"Pour toi"],["decouvrir",IC.disc,"Découvrir"],["liked",IC.heart,"Liked"],["plus",IC.plus,"Plus"]].map(([p,i,t])=>`<button data-page="${p}">${i}${t}</button>`).join("")}</nav>
-    <div class="voile" id="voile"></div><div class="fiche" id="fiche"></div><div class="toast" id="toast"></div>`}
+    <div class="ptr" id="ptr">${IC.sync}</div><div class="voile" id="voile"></div><div class="fiche" id="fiche"></div><div class="toast" id="toast"></div>`}
   const pages={home:pageHome,decouvrir:pageDecouvrir,liked:pageLiked,plus:pagePlus};
   $("#main").innerHTML=(S.erreur?`<div class="bandeau" style="color:var(--warn)">${esc(S.erreur)}</div>`:"")+`<section class="page on">${pages[S.page]()}</section>`;
   $$(".nav button").forEach(b=>b.classList.toggle("on",b.dataset.page===S.page));
@@ -341,8 +347,10 @@ function fiche(it,maj){
    ${menu?`<div class="acts"><button class="btn" data-act="ecoute">Already heard</button><button class="btn" data-act="mainstream">Too mainstream</button></div>`:""}
    ${it.section==="artistes"?`<div class="acts"><button class="btn" data-act="ignore">Ne plus suivre ${esc(it.artiste)}</button></div>`:""}`;
   $("#fiche").dataset.id=it.id;
-  if(!maj){$("#fiche").scrollTop=0;$("#fiche").classList.add("on");$("#voile").classList.add("on");history.pushState({fiche:1},"")}}
-function fermerFiche(retour){if(!$("#fiche")||!$("#fiche").classList.contains("on"))return;$("#fiche").classList.remove("on");$("#voile").classList.remove("on");S.ficheId=null;if(!retour)history.back()}
+  if(!maj){const deja=$("#fiche").classList.contains("on");$("#fiche").scrollTop=0;$("#fiche").classList.add("on");$("#voile").classList.add("on");document.body.classList.add("fige");
+    if(!deja)history.pushState({fiche:1},"")}}
+function fermerFiche(retour){if(!$("#fiche")||!$("#fiche").classList.contains("on"))return;$("#fiche").classList.remove("on");$("#voile").classList.remove("on");document.body.classList.remove("fige");
+  S.ficheId=null;if(!retour&&history.state&&history.state.fiche)history.back()}
 window.addEventListener("popstate",()=>fermerFiche(true));
 
 /* ============================================================ lecture et liens */
@@ -402,10 +410,20 @@ document.addEventListener("click",e=>{
   else if(act==="ecoute"||act==="mainstream"){action({type:"remplacer",item:it.id,raison:act});fermerFiche();toast(act==="ecoute"?"Déjà écouté : le PC va proposer autre chose":"Trop mainstream : le PC va chercher plus pointu")}
   else if(act==="ignore"){action({type:"ignorer",artiste:it.artiste});fermerFiche();toast(it.artiste+" ne sera plus suivi")}
 });
-// glisser la fiche vers le bas pour la fermer
-(()=>{let y0=null;document.addEventListener("touchstart",e=>{const f=e.target.closest("#fiche");y0=f&&f.scrollTop<=0?e.touches[0].clientY:null},{passive:true});
-  document.addEventListener("touchmove",e=>{if(y0===null)return;const d=e.touches[0].clientY-y0;if(d>0)$("#fiche").style.transform=`translateY(${d}px)`},{passive:true});
-  document.addEventListener("touchend",e=>{if(y0===null)return;const d=(e.changedTouches[0].clientY-y0);$("#fiche").style.transform="";if(d>110)fermerFiche();y0=null})})();
+/* gestes : fiche ouverte → glisser vers le bas la ferme ; page générale tout en haut → tirer vers le bas synchronise */
+(()=>{let mode=null,x0=0,y0=0,dy=0;const SEUIL_FICHE=110,SEUIL_SYNC=70;
+  document.addEventListener("touchstart",e=>{mode=null;dy=0;x0=e.touches[0].clientX;y0=e.touches[0].clientY;const f=$("#fiche");
+    if(f&&f.classList.contains("on")){if(e.target.closest("#voile")||(e.target.closest("#fiche")&&f.scrollTop<=0))mode="fiche";return}
+    if(S.cfg&&window.scrollY<=0&&!e.target.closest(".nav,.player,.strip,.tabs,.chips"))mode="sync"},{passive:true});
+  document.addEventListener("touchmove",e=>{if(!mode)return;dy=e.touches[0].clientY-y0;const dx=e.touches[0].clientX-x0;
+    if(mode==="sync"&&Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>12){mode=null;return}
+    if(mode==="fiche"){const f=$("#fiche");if(dy>0){f.classList.add("glisse");f.style.transform=`translateY(${dy}px)`}}
+    else{const p=$("#ptr");if(!p||S.charge)return;const d=Math.max(0,Math.min(dy*.5,100));p.className="ptr"+(d>SEUIL_SYNC?" pret":"");
+      p.style.opacity=Math.min(d/SEUIL_SYNC,1);p.style.transform=`translateY(${d-50}px) rotate(${d*3}deg)`}},{passive:true});
+  document.addEventListener("touchend",()=>{if(mode==="fiche"){const f=$("#fiche");f.classList.remove("glisse");f.style.transform="";if(dy>SEUIL_FICHE)fermerFiche()}
+    else if(mode==="sync"){const p=$("#ptr");if(p){p.style.opacity="";p.style.transform="";
+      if(dy*.5>SEUIL_SYNC&&!S.charge){p.className="ptr charge";charger()}else p.className="ptr retour"}}
+    mode=null},{passive:true})})();
 
 /* ============================================================ configuration */
 function pageSetup(){return `<div class="setup"><img src="coeur.png" alt=""><h1>Pirate2reco</h1>
