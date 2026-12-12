@@ -207,7 +207,9 @@ function vue(){
 function trouver(id){if(!V)return null;for(const l of Object.values(V.recos))for(const x of l||[])if(x.id===id)return x;
   for(const x of V.aime)if(x.id===id)return x;for(const x of V.historique||[])if(x.id===id)return x;return null}
 const isLiked=id=>V.aime.some(x=>x.id===id), isNo=id=>V.pas_pour_moi.includes(id);
-function visibles(sec){let it=(V.recos[sec]||[]).filter(x=>!isNo(x.id));if(sec==="live"){const a=auj();it=it.filter(x=>!x.date||x.date>=a)}return it}
+const nom=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+function visibles(sec){let it=(V.recos[sec]||[]).filter(x=>!isNo(x.id));
+  if(sec==="artistes"){const b=new Set((V.recos.buzzing||[]).map(x=>nom(x.artiste)));it=it.filter(x=>!b.has(nom(x.artiste)))}if(sec==="live"){const a=auj();it=it.filter(x=>!x.date||x.date>=a)}return it}
 
 /* ============================================================ GitHub */
 async function gh(chemin,opt={}){
@@ -325,7 +327,7 @@ function go(p){S.page=p;ls.set("p2r_page",p);rendre();window.scrollTo(0,0)}
 function fiche(it,maj){
   const live=it.section==="live";S.ficheId=it.id;
   const kv=live?`<span>Date</span><b>${esc(fjour(it.date))}${it.heure?" à "+esc(it.heure):""}</b><span>Lieu</span><b>${esc(it.lieu||"—")}${it.arrondissement?" · "+esc(it.arrondissement):""}</b>${it.prix?`<span>Prix</span><b>${esc(it.prix)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>`
-    :`<span>Format</span><b>${esc(typeFr(it.type))}</b><span>Sortie</span><b>${esc(fdate(it.date))||"—"}</b>${it.label?`<span>Label</span><b>${esc(it.label)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>${it.bpm?`<span>Tempo</span><b>${esc(it.bpm)} BPM</b>`:""}${it.piste_conseillee?`<span>Commencer par</span><b>${esc(it.piste_conseillee)}</b>`:""}`;
+    :`<span>Format</span><b>${esc(typeFr(it.type))}</b><span>Sortie</span><b>${esc(fdate(it.date))||"—"}</b>${it.label?`<span>Label</span><b>${esc(it.label)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>${it.bpm?`<span>Tempo</span><b>${esc(it.bpm)} BPM</b>`:""}${it.piste_conseillee?`<span>Commencer par</span><b>${esc(it.piste_conseillee)}</b>`:""}${it.piste_extrait&&it.type!=="track"&&it.piste_extrait!==it.titre?`<span>Extrait</span><b>${esc(it.piste_extrait)}</b>`:""}`;
   const menu=MENU.includes(it.section)&&(V.recos[it.section]||[]).some(x=>x.id===it.id);
   $("#fiche").innerHTML=`<div class="poignee"></div><div class="fh"><div class="fc">${cov(it)}</div><div style="min-width:0"><div class="kick">${esc(LABELS[it.section]||"")}</div><h2>${esc(it.titre)}</h2><div class="who">${esc(it.artiste)}</div></div></div>
    <div class="kv">${kv}</div>${it.note?`<div class="gold">★ ${esc(it.note)}</div>`:""}
@@ -348,16 +350,18 @@ const audio=$("#audio");
 function jsonp(url){return new Promise((ok,ko)=>{const cb="p2r"+nouvelId();const s=document.createElement("script");const t=setTimeout(()=>{nettoie();ko()},6000);
   function nettoie(){clearTimeout(t);delete window[cb];s.remove()}window[cb]=d=>{nettoie();ok(d)};s.onerror=()=>{nettoie();ko()};s.src=url+(url.includes("?")?"&":"?")+"output=jsonp&callback="+cb;document.head.appendChild(s)})}
 async function extrait(it){
-  try{if(it.track_id){const d=await jsonp("https://api.deezer.com/track/"+it.track_id);if(d&&d.preview)return d.preview}
-    if(it.deezer_id){const d=await jsonp("https://api.deezer.com/album/"+it.deezer_id+"/tracks");const t=(d&&d.data||[]).find(x=>x.preview);if(t)return t.preview}}catch(e){}
-  return it.extrait||null}
+  try{if(it.track_id){const d=await jsonp("https://api.deezer.com/track/"+it.track_id);if(d&&d.preview)return{url:d.preview,titre:d.title}}
+    if(it.deezer_id){const d=await jsonp("https://api.deezer.com/album/"+it.deezer_id+"/tracks");const t=(d&&d.data||[]).find(x=>x.preview);if(t)return{url:t.preview,titre:t.title}}}catch(e){}
+  return it.extrait?{url:it.extrait,titre:it.piste_extrait}:null}
+function afficherPiste(it,piste){const disque=it.section!=="dj"&&it.type!=="track"&&it.section!=="live";const morceau=piste||(disque?"":it.titre);
+  $("#plT").textContent=morceau||it.titre;$("#plS").textContent=it.artiste+(disque&&morceau&&morceau!==it.titre?` · extrait de « ${it.titre} »`:"")}
 async function jouer(it){
   if(S.courant&&S.courant.id===it.id&&audio.src){audio.paused?audio.play():audio.pause();return}
-  S.courant=it;$("#player").classList.add("on");document.body.classList.add("joue");$("#plT").textContent=it.titre;$("#plS").textContent=it.artiste;$("#plC").innerHTML=cov(it);
-  const url=await extrait(it);if(S.courant!==it)return;
+  S.courant=it;$("#player").classList.add("on");document.body.classList.add("joue");afficherPiste(it,it.piste_extrait);$("#plC").innerHTML=cov(it);
+  const r=await extrait(it);if(S.courant!==it)return;const url=r&&r.url;if(r&&r.titre)it.piste_extrait=r.titre;afficherPiste(it,it.piste_extrait);
   if(!url){toast("Pas d'extrait disponible");majPlay();return}
   audio.src=url;audio.play().catch(()=>toast("Lecture impossible"));
-  if("mediaSession" in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:it.titre,artist:it.artiste,artwork:it.pochette?[{src:it.pochette,sizes:"500x500"}]:[]})}catch(e){}}
+  if("mediaSession" in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:it.piste_extrait||it.titre,artist:it.artiste,album:it.titre,artwork:it.pochette?[{src:it.pochette,sizes:"500x500"}]:[]})}catch(e){}}
 function majPlay(){const on=!audio.paused;const pp=$("#plPP");if(pp)pp.innerHTML=on?IC.pause:IC.play;
   $$(".play").forEach(b=>{const h=b.closest("[data-id]");const me=h&&S.courant&&S.courant.id===h.dataset.id&&on;b.innerHTML=me?IC.pause:IC.play})}
 audio.addEventListener("play",majPlay);audio.addEventListener("pause",majPlay);audio.addEventListener("ended",majPlay);
@@ -377,6 +381,7 @@ document.addEventListener("click",e=>{
     if(a==="deco"&&confirm("Déconnecter ce téléphone de Pirate2reco ?")){ls.del("p2r_cfg");ls.del("p2r_etat");ls.del("p2r_file");S.cfg=null;S.etat=null;S.file=[];$("#app").innerHTML="";rendre()}
     if(a==="setup")setupManuel();return}
   if(t.closest("#plPP")){if(audio.src)audio.paused?audio.play():audio.pause();return}
+  if(t.closest("#player")&&S.courant){fiche(S.courant);return}
   const ref=t.closest("[data-refresh]");if(ref){const s=ref.dataset.refresh;
     const secs=s==="tout"?(S.etat&&S.etat.tout_actualiser)||["une","buzzing","gems","artistes","comfort","live"]:[s];
     action({type:"actualiser",sections:secs});toast("Demande envoyée au PC");return}
