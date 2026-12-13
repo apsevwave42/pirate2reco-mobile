@@ -28,7 +28,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 input{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit}
 
 /* barre du haut */
-.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:calc(10px + var(--st)) 16px 10px;background:#0b0b10e8;backdrop-filter:blur(14px)}
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;padding:calc(10px + var(--st)) 16px 10px;background:#0b0b10;transform:translateZ(0)}
 .top img{width:26px;height:26px}
 .top b{font-size:17px;font-weight:800;letter-spacing:-.3px}.top b em{font-style:normal;background:var(--grad);-webkit-background-clip:text;color:transparent}
 .top .sync{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--faint);font-size:12px}
@@ -72,7 +72,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 .cover{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--surface2);box-shadow:0 8px 20px #0007}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .ph{width:100%;height:100%;display:grid;place-items:center;font-weight:800;font-size:28px;color:#ffffffcc}
-.badge{position:absolute;left:7px;top:7px;background:#000000aa;backdrop-filter:blur(6px);padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.badge{position:absolute;left:7px;top:7px;background:#000000c0;padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .badge.live{background:var(--grad)}
 .play{position:absolute;right:8px;bottom:8px;width:40px;height:40px;border-radius:50%;background:var(--grad);display:grid;place-items:center;box-shadow:0 6px 16px #0009}
 .play svg{width:16px;height:16px}
@@ -111,13 +111,14 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 .bl span{color:var(--faint);font-size:11.5px}.bl .btn{padding:6px 12px;font-size:12px}
 
 /* navigation */
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--nav) + var(--sb));padding-bottom:var(--sb);display:flex;background:#0e0e15f4;border-top:1px solid var(--line);backdrop-filter:blur(14px)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--nav) + var(--sb));padding-bottom:var(--sb);display:flex;background:#0e0e15;border-top:1px solid var(--line);transform:translateZ(0);will-change:transform;contain:layout paint}
+#main{min-height:calc(100vh - 120px)}
 .nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--faint);font-size:11px;font-weight:650}
 .nav svg{width:22px;height:22px}.nav button.on{color:var(--text)}.nav button.on svg{color:var(--a2)}
 
 /* lecteur */
-.player{position:fixed;left:8px;right:8px;bottom:calc(var(--nav) + var(--sb) + 8px);z-index:19;background:#22222ff2;border:1px solid #33334a;border-radius:14px;
-  display:none;align-items:center;gap:10px;padding:8px;backdrop-filter:blur(14px);overflow:hidden}
+.player{position:fixed;left:8px;right:8px;bottom:calc(var(--nav) + var(--sb) + 8px);z-index:19;background:#22222f;border:1px solid #33334a;border-radius:14px;
+  display:none;align-items:center;gap:10px;padding:8px;overflow:hidden;transform:translateZ(0)}
 .player.on{display:flex}
 .player .pc{width:44px;height:44px;border-radius:8px;overflow:hidden;flex:none}.player .pc img{width:100%;height:100%;object-fit:cover}
 .player .pi{min-width:0;flex:1}
@@ -160,7 +161,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="1.3";
+const VERSION="1.4";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
