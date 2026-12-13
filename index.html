@@ -146,6 +146,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 .lect .lt{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lect .ls{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .lect input[type=range]{width:100%;margin:10px 0 0;accent-color:var(--a1);height:28px;background:none;border:0;padding:0}
+.sc{width:100%;height:120px;border:0;border-radius:10px;margin-top:6px;display:block}
 .lect .tps{display:flex;justify-content:space-between;color:var(--faint);font-size:11.5px;margin-top:-2px}
 .fiche .who{color:var(--muted)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:14px 0 4px;font-size:13px}.kv span{color:var(--faint)}
@@ -170,7 +171,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="1.5";
+const VERSION="1.6";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -344,14 +345,14 @@ function go(p){S.page=p;ls.set("p2r_page",p);rendre();window.scrollTo(0,0)}
 /* ============================================================ fiche détaillée */
 function fiche(it,maj){
   const live=it.section==="live";S.ficheId=it.id;
-  const kv=live?`<span>Date</span><b>${esc(fjour(it.date))}${it.heure?" à "+esc(it.heure):""}</b><span>Lieu</span><b>${esc(it.lieu||"—")}${it.arrondissement?" · "+esc(it.arrondissement):""}</b>${it.line_up?`<span>Line-up</span><b>${esc(it.line_up)}</b>`:""}${it.prix?`<span>Prix</span><b>${esc(it.prix)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>`
+  const kv=live?`<span>Date</span><b>${esc(fjour(it.date))}${it.heure?" à "+esc(it.heure):""}</b><span>Lieu</span><b>${esc(it.lieu||"—")}${it.arrondissement?" · "+esc(it.arrondissement):""}</b>${it.line_up?`<span>Line-up</span><b>${esc(it.line_up)}</b>`:""}${it.dj_conseille?`<span>À ne pas rater</span><b>${esc(it.dj_conseille)}</b>`:""}${it.prix?`<span>Prix</span><b>${esc(it.prix)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>`
     :`<span>Format</span><b>${esc(typeFr(it.type))}</b><span>Sortie</span><b>${esc(fdate(it.date))||"—"}</b>${it.label?`<span>Label</span><b>${esc(it.label)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>${it.bpm?`<span>Tempo</span><b>${esc(it.bpm)} BPM</b>`:""}${it.piste_conseillee?`<span>Commencer par</span><b>${esc(it.piste_conseillee)}</b>`:""}${it.piste_extrait&&it.type!=="track"&&it.piste_extrait!==it.titre?`<span>Extrait</span><b>${esc(it.piste_extrait)}</b>`:""}`;
   const menu=MENU.includes(it.section)&&(V.recos[it.section]||[]).some(x=>x.id===it.id);
   $("#fiche").innerHTML=`<div class="poignee"></div><div class="fh"><div class="fc">${cov(it)}</div><div style="min-width:0"><div class="kick">${esc(LABELS[it.section]||"")}</div><h2>${esc(it.titre)}</h2><div class="who">${esc(it.artiste)}</div></div></div>
    <div class="kv">${kv}</div>${it.note?`<div class="gold">★ ${esc(it.note)}</div>`:""}
-   ${lecteurFiche(it)}
+   ${it.section==="live"&&!it.track_id&&it.soundcloud?"":lecteurFiche(it)}${scPlayer(it)}
    <div class="acts">${live&&it.billetterie?`<button class="btn acc" data-url="${esc(it.billetterie)}">Prendre une place</button>`:""}
-    <button class="btn" data-act="open">${live?"L'artiste sur Deezer":"Ouvrir dans Deezer"}</button></div>
+    <button class="btn" data-act="open">${live?(it.lien_artiste?"L'artiste sur Deezer":it.soundcloud?"Ouvrir SoundCloud":"Chercher sur Deezer"):"Ouvrir dans Deezer"}</button></div>
    <div class="blk"><b>Pourquoi cette reco ?</b>${esc(it.pourquoi||"—")}</div>${it.extra&&EXTRA[it.section]?`<div class="blk"><b>${EXTRA[it.section]}</b>${esc(it.extra)}</div>`:""}
    ${"bio" in it?`<div class="blk"><b>L'artiste</b>${it.bio?esc(it.bio):`<i style="color:var(--muted)">${DEEP[hue(it.artiste)%DEEP.length]}</i>`}</div>`:""}
    ${it.source_url?`<div class="blk"><b>Source</b><a href="#" data-url="${esc(it.source_url)}">${esc(it.source_nom||"Lire")}</a></div>`:""}
@@ -364,12 +365,13 @@ function fiche(it,maj){
     if(!deja)retourArme()}}
 /* geste « retour » du téléphone : ferme la fiche (CloseWatcher sur Android récent, sinon historique) */
 function retourArme(){
-  if("CloseWatcher" in window){try{S.cw=new CloseWatcher();S.cw.onclose=()=>{S.cw=null;fermerFiche(true)};return}catch(e){}}
-  history.pushState({fiche:1},"")}
+  history.pushState({fiche:1},"");
+  if("CloseWatcher" in window){try{S.cw=new CloseWatcher();S.cw.onclose=()=>{S.cw=null;fermerFiche("watcher")}}catch(e){S.cw=null}}}
 function fermerFiche(retour){if(!$("#fiche")||!$("#fiche").classList.contains("on"))return;$("#fiche").classList.remove("on");$("#voile").classList.remove("on");document.body.classList.remove("fige");
-  S.ficheId=null;
-  if(!retour){if(S.cw){const w=S.cw;S.cw=null;w.destroy()}else if(history.state&&history.state.fiche)history.back()}}
-window.addEventListener("popstate",()=>fermerFiche(true));
+  S.ficheId=null;$$("#fiche iframe").forEach(f=>f.remove());
+  if(retour!=="watcher"&&S.cw){const w=S.cw;S.cw=null;try{w.destroy()}catch(e){}}
+  if(retour!=="popstate"&&history.state&&history.state.fiche)history.back()}
+window.addEventListener("popstate",()=>fermerFiche("popstate"));
 
 /* ============================================================ lecture et liens */
 const audio=$("#audio");
@@ -385,9 +387,11 @@ async function jouer(it){
   if(S.courant&&S.courant.id===it.id&&audio.src){audio.paused?audio.play():audio.pause();return}
   S.courant=it;$("#player").classList.add("on");document.body.classList.add("joue");afficherPiste(it,it.piste_extrait);$("#plC").innerHTML=cov(it);
   const r=await extrait(it);if(S.courant!==it)return;const url=r&&r.url;if(r&&r.titre)it.piste_extrait=r.titre;afficherPiste(it,it.piste_extrait);
-  if(!url){toast("Pas d'extrait disponible");majPlay();return}
+  if(!url){if(it.soundcloud){S.courant=null;$("#player").classList.remove("on");document.body.classList.remove("joue");fiche(it);return}toast("Pas d'extrait disponible");majPlay();return}
   audio.src=url;audio.play().catch(()=>toast("Lecture impossible"));
   if("mediaSession" in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:it.piste_extrait||it.titre,artist:it.artiste,album:it.titre,artwork:it.pochette?[{src:it.pochette,sizes:"500x500"}]:[]})}catch(e){}}
+function scPlayer(it){return it.soundcloud?`<div class="blk"><b>${it.dj_conseille?"À écouter : "+esc(it.dj_conseille):"Sur SoundCloud"}</b>
+  <iframe class="sc" loading="lazy" allow="autoplay" src="https://w.soundcloud.com/player/?url=${encodeURIComponent(it.soundcloud)}&color=%23ff5a5f&auto_play=false&hide_related=true&show_comments=false&show_reposts=false&show_teaser=false&visual=false"></iframe></div>`:""}
 function lecteurFiche(it){const moi=S.courant&&S.courant.id===it.id;const on=moi&&!audio.paused;const piste=it.piste_extrait;
   const disque=it.section!=="dj"&&it.type!=="track"&&it.section!=="live";
   return `<div class="lect" id="lect" data-pour="${esc(it.id)}"><button class="gpp" data-act="play" aria-label="Lecture / pause">${on?IC.pause:IC.play}</button>
@@ -447,9 +451,15 @@ document.addEventListener("click",e=>{
    - page générale tout en haut : tirer vers le bas synchronise
    - glisser à gauche / à droite : page suivante / précédente (Pour toi · Découvrir · Liked · Plus) */
 const PAGES=["home","decouvrir","liked","plus"];
-function glisserVers(sens){const i=PAGES.indexOf(S.page)+sens;if(i<0||i>=PAGES.length)return false;go(PAGES[i]);
+function glisserVers(sens){
+  if(S.page==="decouvrir"){const k=ORDRE.indexOf(S.sec)+sens;if(k>=0&&k<ORDRE.length){S.sec=ORDRE[k];ls.set("p2r_sec",S.sec);rendre();window.scrollTo(0,0);animer(sens);
+    const t=$(`.tab[data-sec="${S.sec}"]`);if(t)t.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});return true}}
+  const i=PAGES.indexOf(S.page)+sens;if(i<0||i>=PAGES.length)return false;
+  if(PAGES[i]==="decouvrir"){S.sec=sens>0?ORDRE[0]:ORDRE[ORDRE.length-1];ls.set("p2r_sec",S.sec)}
+  go(PAGES[i]);if(PAGES[i]==="decouvrir"){const t=$(`.tab[data-sec="${S.sec}"]`);if(t)t.scrollIntoView({inline:"center",block:"nearest"})}animer(sens);return true}
+function animer(sens){
   const m=$("#main");m.style.transition="none";m.style.transform=`translateX(${sens*48}px)`;m.style.opacity=".35";
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{m.style.transition="transform .26s ease,opacity .26s";m.style.transform="";m.style.opacity=""}));return true}
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{m.style.transition="transform .26s ease,opacity .26s";m.style.transform="";m.style.opacity=""}))}
 (()=>{let mode=null,peutNav=false,peutSync=false,x0=0,y0=0,dx=0,dy=0;const SEUIL_FICHE=110,SEUIL_SYNC=70,SEUIL_NAV=70;
   const exclus=".nav,.player,.strip,.tabs,.chips,input,.seg";
   document.addEventListener("touchstart",e=>{mode=null;dx=dy=0;x0=e.touches[0].clientX;y0=e.touches[0].clientY;const f=$("#fiche");peutNav=peutSync=false;
