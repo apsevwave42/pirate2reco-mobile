@@ -16,6 +16,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{overscroll-behavior-y:none}  /* pas de rechargement natif de Chrome : les gestes sont gérés par l'appli */
 body.fige{overflow:hidden}
+body{overflow-x:hidden}
 .ptr{position:fixed;left:50%;top:calc(var(--st) + 54px);z-index:15;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--surface2);
   border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);box-shadow:0 8px 20px #0008;opacity:0;transform:translateY(-60px);pointer-events:none}
 .ptr svg{width:18px;height:18px}.ptr.pret{color:var(--a1)}.ptr.retour{transition:transform .25s,opacity .25s}
@@ -159,7 +160,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="1.2";
+const VERSION="1.3";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -333,7 +334,7 @@ function go(p){S.page=p;ls.set("p2r_page",p);rendre();window.scrollTo(0,0)}
 /* ============================================================ fiche détaillée */
 function fiche(it,maj){
   const live=it.section==="live";S.ficheId=it.id;
-  const kv=live?`<span>Date</span><b>${esc(fjour(it.date))}${it.heure?" à "+esc(it.heure):""}</b><span>Lieu</span><b>${esc(it.lieu||"—")}${it.arrondissement?" · "+esc(it.arrondissement):""}</b>${it.prix?`<span>Prix</span><b>${esc(it.prix)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>`
+  const kv=live?`<span>Date</span><b>${esc(fjour(it.date))}${it.heure?" à "+esc(it.heure):""}</b><span>Lieu</span><b>${esc(it.lieu||"—")}${it.arrondissement?" · "+esc(it.arrondissement):""}</b>${it.line_up?`<span>Line-up</span><b>${esc(it.line_up)}</b>`:""}${it.prix?`<span>Prix</span><b>${esc(it.prix)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>`
     :`<span>Format</span><b>${esc(typeFr(it.type))}</b><span>Sortie</span><b>${esc(fdate(it.date))||"—"}</b>${it.label?`<span>Label</span><b>${esc(it.label)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>${it.bpm?`<span>Tempo</span><b>${esc(it.bpm)} BPM</b>`:""}${it.piste_conseillee?`<span>Commencer par</span><b>${esc(it.piste_conseillee)}</b>`:""}${it.piste_extrait&&it.type!=="track"&&it.piste_extrait!==it.titre?`<span>Extrait</span><b>${esc(it.piste_extrait)}</b>`:""}`;
   const menu=MENU.includes(it.section)&&(V.recos[it.section]||[]).some(x=>x.id===it.id);
   $("#fiche").innerHTML=`<div class="poignee"></div><div class="fh"><div class="fc">${cov(it)}</div><div style="min-width:0"><div class="kick">${esc(LABELS[it.section]||"")}</div><h2>${esc(it.titre)}</h2><div class="who">${esc(it.artiste)}</div></div></div>
@@ -349,9 +350,14 @@ function fiche(it,maj){
    ${it.section==="artistes"?`<div class="acts"><button class="btn" data-act="ignore">Ne plus suivre ${esc(it.artiste)}</button></div>`:""}`;
   $("#fiche").dataset.id=it.id;
   if(!maj){const deja=$("#fiche").classList.contains("on");$("#fiche").scrollTop=0;$("#fiche").classList.add("on");$("#voile").classList.add("on");document.body.classList.add("fige");
-    if(!deja)history.pushState({fiche:1},"")}}
+    if(!deja)retourArme()}}
+/* geste « retour » du téléphone : ferme la fiche (CloseWatcher sur Android récent, sinon historique) */
+function retourArme(){
+  if("CloseWatcher" in window){try{S.cw=new CloseWatcher();S.cw.onclose=()=>{S.cw=null;fermerFiche(true)};return}catch(e){}}
+  history.pushState({fiche:1},"")}
 function fermerFiche(retour){if(!$("#fiche")||!$("#fiche").classList.contains("on"))return;$("#fiche").classList.remove("on");$("#voile").classList.remove("on");document.body.classList.remove("fige");
-  S.ficheId=null;if(!retour&&history.state&&history.state.fiche)history.back()}
+  S.ficheId=null;
+  if(!retour){if(S.cw){const w=S.cw;S.cw=null;w.destroy()}else if(history.state&&history.state.fiche)history.back()}}
 window.addEventListener("popstate",()=>fermerFiche(true));
 
 /* ============================================================ lecture et liens */
@@ -411,18 +417,33 @@ document.addEventListener("click",e=>{
   else if(act==="ecoute"||act==="mainstream"){action({type:"remplacer",item:it.id,raison:act});fermerFiche();toast(act==="ecoute"?"Déjà écouté : le PC va proposer autre chose":"Trop mainstream : le PC va chercher plus pointu")}
   else if(act==="ignore"){action({type:"ignorer",artiste:it.artiste});fermerFiche();toast(it.artiste+" ne sera plus suivi")}
 });
-/* gestes : fiche ouverte → glisser vers le bas la ferme ; page générale tout en haut → tirer vers le bas synchronise */
-(()=>{let mode=null,x0=0,y0=0,dy=0;const SEUIL_FICHE=110,SEUIL_SYNC=70;
-  document.addEventListener("touchstart",e=>{mode=null;dy=0;x0=e.touches[0].clientX;y0=e.touches[0].clientY;const f=$("#fiche");
-    if(f&&f.classList.contains("on")){if(e.target.closest("#voile")||(e.target.closest("#fiche")&&f.scrollTop<=0))mode="fiche";return}
-    if(S.cfg&&window.scrollY<=0&&!e.target.closest(".nav,.player,.strip,.tabs,.chips"))mode="sync"},{passive:true});
-  document.addEventListener("touchmove",e=>{if(!mode)return;dy=e.touches[0].clientY-y0;const dx=e.touches[0].clientX-x0;
-    if(mode==="sync"&&Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>12){mode=null;return}
-    if(dy>0&&e.cancelable)e.preventDefault();   // bloque le rechargement natif de Chrome : c'est l'appli qui décide
+/* gestes
+   - fiche ouverte : glisser vers le bas la ferme
+   - page générale tout en haut : tirer vers le bas synchronise
+   - glisser à gauche / à droite : page suivante / précédente (Pour toi · Découvrir · Liked · Plus) */
+const PAGES=["home","decouvrir","liked","plus"];
+function glisserVers(sens){const i=PAGES.indexOf(S.page)+sens;if(i<0||i>=PAGES.length)return false;go(PAGES[i]);
+  const m=$("#main");m.style.transition="none";m.style.transform=`translateX(${sens*48}px)`;m.style.opacity=".35";
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{m.style.transition="transform .26s ease,opacity .26s";m.style.transform="";m.style.opacity=""}));return true}
+(()=>{let mode=null,peutNav=false,peutSync=false,x0=0,y0=0,dx=0,dy=0;const SEUIL_FICHE=110,SEUIL_SYNC=70,SEUIL_NAV=70;
+  const exclus=".nav,.player,.strip,.tabs,.chips,input,.seg";
+  document.addEventListener("touchstart",e=>{mode=null;dx=dy=0;x0=e.touches[0].clientX;y0=e.touches[0].clientY;const f=$("#fiche");peutNav=peutSync=false;
+    if(f&&f.classList.contains("on")){if(e.target.closest("#voile")||(e.target.closest("#fiche")&&f.scrollTop<=0))mode="fiche";else mode="aucun";return}
+    if(!S.cfg||e.target.closest(exclus))return;
+    peutSync=window.scrollY<=0;peutNav=x0>24&&x0<window.innerWidth-24},{passive:true});   // les bords d'écran restent au geste « retour » du Pixel
+  document.addEventListener("touchmove",e=>{dx=e.touches[0].clientX-x0;dy=e.touches[0].clientY-y0;
+    if(mode===null&&(Math.abs(dx)>10||Math.abs(dy)>10)){
+      if(peutNav&&Math.abs(dx)>Math.abs(dy)*1.3)mode="nav";else if(peutSync&&dy>0&&Math.abs(dy)>Math.abs(dx))mode="sync";else mode="aucun"}
+    if(!mode||mode==="aucun")return;
+    if(e.cancelable&&(mode==="nav"||dy>0))e.preventDefault();   // pas de rechargement natif de Chrome : c'est l'appli qui décide
     if(mode==="fiche"){const f=$("#fiche");if(dy>0){f.classList.add("glisse");f.style.transform=`translateY(${dy}px)`}}
+    else if(mode==="nav"){const m=$("#main");const bout=(dx>0&&S.page===PAGES[0])||(dx<0&&S.page===PAGES[PAGES.length-1]);
+      m.style.transition="none";m.style.transform=`translateX(${dx*(bout?.12:.35)}px)`;m.style.opacity=String(1-Math.min(Math.abs(dx)/900,.35))}
     else{const p=$("#ptr");if(!p||S.charge)return;const d=Math.max(0,Math.min(dy*.5,100));p.className="ptr"+(d>SEUIL_SYNC?" pret":"");
       p.style.opacity=Math.min(d/SEUIL_SYNC,1);p.style.transform=`translateY(${d-50}px) rotate(${d*3}deg)`}},{passive:false});
-  document.addEventListener("touchend",()=>{if(mode==="fiche"){const f=$("#fiche");f.classList.remove("glisse");f.style.transform="";if(dy>SEUIL_FICHE)fermerFiche()}
+  document.addEventListener("touchend",()=>{
+    if(mode==="fiche"){const f=$("#fiche");f.classList.remove("glisse");f.style.transform="";if(dy>SEUIL_FICHE)fermerFiche()}
+    else if(mode==="nav"){const m=$("#main");if(!(Math.abs(dx)>SEUIL_NAV&&glisserVers(dx<0?1:-1))){m.style.transition="transform .2s,opacity .2s";m.style.transform="";m.style.opacity=""}}
     else if(mode==="sync"){const p=$("#ptr");if(p){p.style.opacity="";p.style.transform="";
       if(dy*.5>SEUIL_SYNC&&!S.charge){p.className="ptr charge";charger()}else p.className="ptr retour"}}
     mode=null},{passive:true})})();
