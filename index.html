@@ -175,6 +175,11 @@ body.joue .panneau{padding-bottom:92px}
 .blk{background:var(--bg);border-radius:12px;padding:11px 13px;margin:10px 0 0;line-height:1.5;font-size:14px}
 .blk b{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--faint);margin-bottom:3px}
 .blk a{color:var(--text)}
+.plst{display:none;background:var(--bg);border-radius:14px;padding:6px;margin-top:10px}.plst.on{display:block}
+.plst .plh{color:var(--faint);font-size:12px;padding:6px 8px 8px}
+.plst button[data-plp]{display:flex;width:100%;text-align:left;padding:11px 10px;border-radius:10px;font-weight:600;font-size:14px}
+.plst button[data-plp]:active{background:#ffffff12}.plst button span{margin-left:auto;color:var(--faint);font-weight:500;font-size:12px}
+.plst .pln{display:flex;gap:8px;padding:8px 4px 4px;border-top:1px solid var(--line);margin-top:4px}.plst .pln input{padding:9px 10px}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav) + var(--sb) + 76px);transform:translateX(-50%);background:var(--text);color:#0b0b10;padding:10px 16px;border-radius:999px;
   font-weight:700;font-size:13.5px;z-index:40;display:none;max-width:90vw;text-align:center}
 .toast.on{display:block}
@@ -192,7 +197,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="1.8";
+const VERSION="1.9";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -389,6 +394,10 @@ function fiche(it,maj){
    <div class="blk"><b>Pourquoi cette reco ?</b>${esc(it.pourquoi||"—")}</div>${it.extra&&EXTRA[it.section]?`<div class="blk"><b>${EXTRA[it.section]}</b>${esc(it.extra)}</div>`:""}
    ${"bio" in it?`<div class="blk"><b>L'artiste</b>${it.bio?esc(it.bio):`<i style="color:var(--muted)">${DEEP[hue(it.artiste)%DEEP.length]}</i>`}</div>`:""}
    ${it.source_url?`<div class="blk"><b>Source</b><a href="#" data-url="${esc(it.source_url)}">${esc(it.source_nom||"Lire")}</a></div>`:""}
+   ${(V.playlists||[]).length&&!["live","une"].includes(it.section)&&it.trouve!==false?`<div class="acts"><button class="btn" data-act="pl">+ Ajouter à une playlist</button></div>
+    <div class="plst" id="plst"><div class="plh">Le morceau de l'extrait sera ajouté par le PC dès que Pirate2reco y est ouvert.</div>
+     ${V.playlists.map(x=>`<button data-act="plp" data-plp="${esc(x.id)}">${esc(x.titre)}<span>${x.nb??""}</span></button>`).join("")}
+     <div class="pln"><input id="plN" placeholder="Nouvelle playlist…" autocomplete="off"><button class="btn acc" data-act="plnew">Créer</button></div></div>`:""}
    <div class="acts"><button class="btn" data-act="like">${isLiked(it.id)?"♥ Aimé":"J'aime"}</button><button class="btn" data-act="no">${isNo(it.id)?"Annuler « Pas pour moi »":"Pas pour moi"}</button>
     ${it.instagram?`<button class="btn" data-url="${esc(it.instagram)}">Instagram</button>`:""}</div>
    ${menu?`<div class="acts"><button class="btn" data-act="ecoute">Already heard</button><button class="btn" data-act="mainstream">Too mainstream</button></div>`:""}
@@ -478,6 +487,11 @@ document.addEventListener("click",e=>{
   else if(act==="like"){const v=isLiked(it.id)?"":"aime";action({type:"avis",item:it.id,valeur:v,copie:v?{...it}:null});toast(v?"Ajouté à Liked":"Retiré de Liked")}
   else if(act==="no"){const v=isNo(it.id)?"":"pas_pour_moi";action({type:"avis",item:it.id,valeur:v});toast(v?"Noté : Claude évitera ce genre de choses":"Avis retiré");if(v)fermerFiche()}
   else if(act==="ecoute"||act==="mainstream"){action({type:"remplacer",item:it.id,raison:act});fermerFiche();toast(act==="ecoute"?"Déjà écouté : le PC va proposer autre chose":"Trop mainstream : le PC va chercher plus pointu")}
+  else if(act==="pl"){const l=$("#plst");if(l)l.classList.toggle("on")}
+  else if(act==="plp"){action({type:"playlist",item:it.id,playlist:b.dataset.plp});$("#plst").classList.remove("on");
+    toast("Ajout à « "+((V.playlists.find(x=>x.id===b.dataset.plp)||{}).titre||"la playlist")+" » envoyé au PC")}
+  else if(act==="plnew"){const n=($("#plN").value||"").trim();if(!n){$("#plN").focus();return}action({type:"playlist",item:it.id,nouvelle:n});
+    $("#plst").classList.remove("on");toast("Création de « "+n+" » envoyée au PC")}
   else if(act==="ignore"){action({type:"ignorer",artiste:it.artiste});fermerFiche();toast(it.artiste+" ne sera plus suivi")}
 });
 /* gestes
