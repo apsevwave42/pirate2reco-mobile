@@ -16,7 +16,18 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{overscroll-behavior-y:none}  /* pas de rechargement natif de Chrome : les gestes sont gérés par l'appli */
 body.fige{overflow:hidden}
-body{overflow-x:hidden}
+body{overflow-x:clip}
+/* changement de page : capture de l'écran qui glisse (fluide), barres du haut et du bas immobiles */
+.top{view-transition-name:p2r-haut}.nav{view-transition-name:p2r-bas}.player{view-transition-name:p2r-lecteur}
+::view-transition{background:#0b0b10}
+::view-transition-group(p2r-haut),::view-transition-group(p2r-bas),::view-transition-group(p2r-lecteur),
+::view-transition-old(p2r-haut),::view-transition-new(p2r-haut),::view-transition-old(p2r-bas),::view-transition-new(p2r-bas),
+::view-transition-old(p2r-lecteur),::view-transition-new(p2r-lecteur){animation:none}
+::view-transition-old(p2r-haut),::view-transition-old(p2r-bas),::view-transition-old(p2r-lecteur){display:none}
+::view-transition-old(root){animation:p2r-sort .26s cubic-bezier(.25,.8,.25,1) both}
+::view-transition-new(root){animation:p2r-entre .26s cubic-bezier(.25,.8,.25,1) both}
+@keyframes p2r-sort{to{transform:translateX(calc(var(--sens,1) * -32%));opacity:0}}
+@keyframes p2r-entre{from{transform:translateX(calc(var(--sens,1) * 32%));opacity:0}}
 .ptr{position:fixed;left:50%;top:calc(var(--st) + 54px);z-index:15;width:38px;height:38px;margin-left:-19px;border-radius:50%;background:var(--surface2);
   border:1px solid var(--line);display:grid;place-items:center;color:var(--muted);box-shadow:0 8px 20px #0008;opacity:0;transform:translateY(-60px);pointer-events:none}
 .ptr svg{width:18px;height:18px}.ptr.pret{color:var(--a1)}.ptr.retour{transition:transform .25s,opacity .25s}
@@ -111,7 +122,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 .bl span{color:var(--faint);font-size:11.5px}.bl .btn{padding:6px 12px;font-size:12px}
 
 /* navigation */
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--nav) + var(--sb));padding-bottom:var(--sb);display:flex;background:#0e0e15;border-top:1px solid var(--line);transform:translateZ(0);will-change:transform;contain:layout paint}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:20;height:calc(var(--nav) + var(--sb));padding-bottom:var(--sb);display:flex;background:#0e0e15;border-top:1px solid var(--line)}
 #main{min-height:calc(100vh - 120px)}
 .nav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--faint);font-size:11px;font-weight:650}
 .nav svg{width:22px;height:22px}.nav button.on{color:var(--text)}.nav button.on svg{color:var(--a2)}
@@ -171,7 +182,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="1.6";
+const VERSION="1.7";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -452,14 +463,16 @@ document.addEventListener("click",e=>{
    - glisser à gauche / à droite : page suivante / précédente (Pour toi · Découvrir · Liked · Plus) */
 const PAGES=["home","decouvrir","liked","plus"];
 function glisserVers(sens){
-  if(S.page==="decouvrir"){const k=ORDRE.indexOf(S.sec)+sens;if(k>=0&&k<ORDRE.length){S.sec=ORDRE[k];ls.set("p2r_sec",S.sec);rendre();window.scrollTo(0,0);animer(sens);
-    const t=$(`.tab[data-sec="${S.sec}"]`);if(t)t.scrollIntoView({inline:"center",block:"nearest",behavior:"smooth"});return true}}
-  const i=PAGES.indexOf(S.page)+sens;if(i<0||i>=PAGES.length)return false;
-  if(PAGES[i]==="decouvrir"){S.sec=sens>0?ORDRE[0]:ORDRE[ORDRE.length-1];ls.set("p2r_sec",S.sec)}
-  go(PAGES[i]);if(PAGES[i]==="decouvrir"){const t=$(`.tab[data-sec="${S.sec}"]`);if(t)t.scrollIntoView({inline:"center",block:"nearest"})}animer(sens);return true}
-function animer(sens){
-  const m=$("#main");m.style.transition="none";m.style.transform=`translateX(${sens*48}px)`;m.style.opacity=".35";
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{m.style.transition="transform .26s ease,opacity .26s";m.style.transform="";m.style.opacity=""}))}
+  let changer=null;
+  if(S.page==="decouvrir"){const k=ORDRE.indexOf(S.sec)+sens;if(k>=0&&k<ORDRE.length)changer=()=>{S.sec=ORDRE[k];ls.set("p2r_sec",S.sec);rendre();window.scrollTo(0,0)}}
+  if(!changer){const i=PAGES.indexOf(S.page)+sens;if(i<0||i>=PAGES.length)return false;
+    changer=()=>{if(PAGES[i]==="decouvrir"){S.sec=sens>0?ORDRE[0]:ORDRE[ORDRE.length-1];ls.set("p2r_sec",S.sec)}go(PAGES[i])}}
+  const fin=()=>{const t=$(`.tab[data-sec="${S.sec}"]`);if(t&&S.page==="decouvrir")t.scrollIntoView({inline:"center",block:"nearest"})};
+  const m=$("#main");
+  if(document.startViewTransition){document.documentElement.style.setProperty("--sens",sens);
+    const vt=document.startViewTransition(()=>{m.style.transform="";m.style.willChange="";changer();fin()});[vt.ready,vt.updateCallbackDone,vt.finished].forEach(x=>x.catch(()=>{}))}
+  else{m.style.transform="";m.style.willChange="";changer();fin()}
+  return true}
 (()=>{let mode=null,peutNav=false,peutSync=false,x0=0,y0=0,dx=0,dy=0;const SEUIL_FICHE=110,SEUIL_SYNC=70,SEUIL_NAV=70;
   const exclus=".nav,.player,.strip,.tabs,.chips,input,.seg";
   document.addEventListener("touchstart",e=>{mode=null;dx=dy=0;x0=e.touches[0].clientX;y0=e.touches[0].clientY;const f=$("#fiche");peutNav=peutSync=false;
@@ -473,12 +486,14 @@ function animer(sens){
     if(e.cancelable&&(mode==="nav"||dy>0))e.preventDefault();   // pas de rechargement natif de Chrome : c'est l'appli qui décide
     if(mode==="fiche"){const f=$("#fiche");if(dy>0){f.classList.add("glisse");f.style.transform=`translateY(${dy}px)`}}
     else if(mode==="nav"){const m=$("#main");const bout=(dx>0&&S.page===PAGES[0])||(dx<0&&S.page===PAGES[PAGES.length-1]);
-      m.style.transition="none";m.style.transform=`translateX(${dx*(bout?.12:.35)}px)`;m.style.opacity=String(1-Math.min(Math.abs(dx)/900,.35))}
+      if(!m.style.willChange){m.style.willChange="transform";m.style.transition="none"}
+      m.style.transform=`translateX(${Math.max(-40,Math.min(40,dx*(bout?.08:.2)))}px)`}
     else{const p=$("#ptr");if(!p||S.charge)return;const d=Math.max(0,Math.min(dy*.5,100));p.className="ptr"+(d>SEUIL_SYNC?" pret":"");
       p.style.opacity=Math.min(d/SEUIL_SYNC,1);p.style.transform=`translateY(${d-50}px) rotate(${d*3}deg)`}},{passive:false});
   document.addEventListener("touchend",()=>{
     if(mode==="fiche"){const f=$("#fiche");f.classList.remove("glisse");f.style.transform="";if(dy>SEUIL_FICHE)fermerFiche()}
-    else if(mode==="nav"){const m=$("#main");if(!(Math.abs(dx)>SEUIL_NAV&&glisserVers(dx<0?1:-1))){m.style.transition="transform .2s,opacity .2s";m.style.transform="";m.style.opacity=""}}
+    else if(mode==="nav"){const m=$("#main");if(!(Math.abs(dx)>SEUIL_NAV&&glisserVers(dx<0?1:-1))){m.style.transition="transform .18s ease";m.style.transform="";
+      setTimeout(()=>{m.style.willChange="";m.style.transition=""},200)}}
     else if(mode==="sync"){const p=$("#ptr");if(p){p.style.opacity="";p.style.transform="";
       if(dy*.5>SEUIL_SYNC&&!S.charge){p.className="ptr charge";charger()}else p.className="ptr retour"}}
     mode=null},{passive:true})})();
