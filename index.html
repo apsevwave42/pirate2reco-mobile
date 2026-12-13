@@ -138,6 +138,15 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 .fiche .fc img{width:100%;height:100%;object-fit:cover}
 .fiche .fc.large{width:100%;height:auto;aspect-ratio:16/9}
 .fiche h2{margin:4px 0 2px;font-size:21px;line-height:1.15;letter-spacing:-.4px}
+/* lecteur en grand, dans la fiche */
+.lect{display:flex;align-items:center;gap:14px;background:var(--bg);border-radius:16px;padding:14px;margin-top:16px}
+.lect .gpp{width:58px;height:58px;border-radius:50%;background:var(--grad);display:grid;place-items:center;flex:none;box-shadow:0 8px 22px #e3173e55}
+.lect .gpp svg{width:24px;height:24px}
+.lect .lb{flex:1;min-width:0}
+.lect .lt{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lect .ls{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.lect input[type=range]{width:100%;margin:10px 0 0;accent-color:var(--a1);height:28px;background:none;border:0;padding:0}
+.lect .tps{display:flex;justify-content:space-between;color:var(--faint);font-size:11.5px;margin-top:-2px}
 .fiche .who{color:var(--muted)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:14px 0 4px;font-size:13px}.kv span{color:var(--faint)}
 .gold{color:var(--gold);font-weight:700;margin:10px 0 0}
@@ -161,7 +170,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="1.4";
+const VERSION="1.5";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -340,7 +349,8 @@ function fiche(it,maj){
   const menu=MENU.includes(it.section)&&(V.recos[it.section]||[]).some(x=>x.id===it.id);
   $("#fiche").innerHTML=`<div class="poignee"></div><div class="fh"><div class="fc">${cov(it)}</div><div style="min-width:0"><div class="kick">${esc(LABELS[it.section]||"")}</div><h2>${esc(it.titre)}</h2><div class="who">${esc(it.artiste)}</div></div></div>
    <div class="kv">${kv}</div>${it.note?`<div class="gold">★ ${esc(it.note)}</div>`:""}
-   <div class="acts"><button class="btn grad" data-act="play">${IC.play}Extrait</button>${live&&it.billetterie?`<button class="btn acc" data-url="${esc(it.billetterie)}">Prendre une place</button>`:""}
+   ${lecteurFiche(it)}
+   <div class="acts">${live&&it.billetterie?`<button class="btn acc" data-url="${esc(it.billetterie)}">Prendre une place</button>`:""}
     <button class="btn" data-act="open">${live?"L'artiste sur Deezer":"Ouvrir dans Deezer"}</button></div>
    <div class="blk"><b>Pourquoi cette reco ?</b>${esc(it.pourquoi||"—")}</div>${it.extra&&EXTRA[it.section]?`<div class="blk"><b>${EXTRA[it.section]}</b>${esc(it.extra)}</div>`:""}
    ${"bio" in it?`<div class="blk"><b>L'artiste</b>${it.bio?esc(it.bio):`<i style="color:var(--muted)">${DEEP[hue(it.artiste)%DEEP.length]}</i>`}</div>`:""}
@@ -378,10 +388,24 @@ async function jouer(it){
   if(!url){toast("Pas d'extrait disponible");majPlay();return}
   audio.src=url;audio.play().catch(()=>toast("Lecture impossible"));
   if("mediaSession" in navigator)try{navigator.mediaSession.metadata=new MediaMetadata({title:it.piste_extrait||it.titre,artist:it.artiste,album:it.titre,artwork:it.pochette?[{src:it.pochette,sizes:"500x500"}]:[]})}catch(e){}}
-function majPlay(){const on=!audio.paused;const pp=$("#plPP");if(pp)pp.innerHTML=on?IC.pause:IC.play;
+function lecteurFiche(it){const moi=S.courant&&S.courant.id===it.id;const on=moi&&!audio.paused;const piste=it.piste_extrait;
+  const disque=it.section!=="dj"&&it.type!=="track"&&it.section!=="live";
+  return `<div class="lect" id="lect" data-pour="${esc(it.id)}"><button class="gpp" data-act="play" aria-label="Lecture / pause">${on?IC.pause:IC.play}</button>
+   <div class="lb"><div class="lt" id="lectT">${esc(piste||(disque?"Extrait de 30 s":it.titre))}</div><div class="ls">${esc(it.artiste)}${disque&&piste&&piste!==it.titre?" · extrait de « "+esc(it.titre)+" »":""}</div>
+   <input type="range" id="lectR" min="0" max="${moi&&audio.duration?audio.duration:30}" step="0.1" value="${moi?audio.currentTime:0}" ${moi&&audio.src?"":"disabled"} aria-label="Position dans l'extrait">
+   <div class="tps"><span id="lectC">${fmt(moi?audio.currentTime:0)}</span><span id="lectD">${fmt(moi&&audio.duration?audio.duration:30)}</span></div></div></div>`}
+const fmt=t=>{t=Math.floor(t||0);return Math.floor(t/60)+":"+String(t%60).padStart(2,"0")};
+function majLecteurFiche(){const l=$("#lect");if(!l)return;const moi=S.courant&&S.courant.id===l.dataset.pour;const r=$("#lectR");
+  l.querySelector(".gpp").innerHTML=moi&&!audio.paused?IC.pause:IC.play;
+  if(moi){if(S.courant.piste_extrait)$("#lectT").textContent=S.courant.piste_extrait;r.disabled=!audio.src;if(audio.duration){r.max=audio.duration;$("#lectD").textContent=fmt(audio.duration)}
+    if(!S.glisseLect)r.value=audio.currentTime;$("#lectC").textContent=fmt(audio.currentTime)}}
+document.addEventListener("input",e=>{if(e.target.id==="lectR"&&audio.src){S.glisseLect=true;audio.currentTime=+e.target.value;$("#lectC").textContent=fmt(+e.target.value)}});
+document.addEventListener("change",e=>{if(e.target.id==="lectR")S.glisseLect=false});
+function majPlay(){majLecteurFiche();const on=!audio.paused;const pp=$("#plPP");if(pp)pp.innerHTML=on?IC.pause:IC.play;
   $$(".play").forEach(b=>{const h=b.closest("[data-id]");const me=h&&S.courant&&S.courant.id===h.dataset.id&&on;b.innerHTML=me?IC.pause:IC.play})}
 audio.addEventListener("play",majPlay);audio.addEventListener("pause",majPlay);audio.addEventListener("ended",majPlay);
-audio.addEventListener("timeupdate",()=>{const b=$("#plBar");if(b)b.style.width=(audio.duration?audio.currentTime/audio.duration*100:0)+"%"});
+audio.addEventListener("timeupdate",()=>{const b=$("#plBar");if(b)b.style.width=(audio.duration?audio.currentTime/audio.duration*100:0)+"%";majLecteurFiche()});
+audio.addEventListener("loadedmetadata",majLecteurFiche);
 function ouvrirUrl(url){if(!url)return;
   const m=String(url).match(/^https?:\/\/(?:www\.)?deezer\.com\/(.+)$/);
   if(m&&/android/i.test(navigator.userAgent)){location.href="intent://www.deezer.com/"+m[1]+"#Intent;scheme=https;package=deezer.android.app;S.browser_fallback_url="+encodeURIComponent(url)+";end";return}
@@ -429,7 +453,7 @@ function glisserVers(sens){const i=PAGES.indexOf(S.page)+sens;if(i<0||i>=PAGES.l
 (()=>{let mode=null,peutNav=false,peutSync=false,x0=0,y0=0,dx=0,dy=0;const SEUIL_FICHE=110,SEUIL_SYNC=70,SEUIL_NAV=70;
   const exclus=".nav,.player,.strip,.tabs,.chips,input,.seg";
   document.addEventListener("touchstart",e=>{mode=null;dx=dy=0;x0=e.touches[0].clientX;y0=e.touches[0].clientY;const f=$("#fiche");peutNav=peutSync=false;
-    if(f&&f.classList.contains("on")){if(e.target.closest("#voile")||(e.target.closest("#fiche")&&f.scrollTop<=0))mode="fiche";else mode="aucun";return}
+    if(f&&f.classList.contains("on")){if(e.target.closest("input"))mode="aucun";else if(e.target.closest("#voile")||(e.target.closest("#fiche")&&f.scrollTop<=0))mode="fiche";else mode="aucun";return}
     if(!S.cfg||e.target.closest(exclus))return;
     peutSync=window.scrollY<=0;peutNav=x0>24&&x0<window.innerWidth-24},{passive:true});   // les bords d'écran restent au geste « retour » du Pixel
   document.addEventListener("touchmove",e=>{dx=e.touches[0].clientX-x0;dy=e.touches[0].clientY-y0;
