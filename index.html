@@ -159,6 +159,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
+const VERSION="1.2";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -311,7 +312,7 @@ function pagePlus(){const L=V.liste_noire;const g=S.etat&&S.etat.genere_le;
    ${BL.map(([k,t])=>{const v=(L[k]||[]).slice().reverse();return `<div class="panel"><h3>${t} <span style="color:var(--faint);font-size:13px">${v.length||""}</span></h3>${v.length?v.map(e=>`<div class="bl"><b>${esc(e.titre)}</b><span>${e.le?esc(fdate(e.le)):""}</span><button class="btn" data-bl="${k}" data-v="${esc(e.valeur)}">Retirer</button></div>`).join(""):'<p class="sub">Rien pour l\'instant.</p>'}</div>`}).join("")}
    <div class="panel"><h3>Synchronisation</h3><p class="sub">${g?"Dernières recos reçues du PC "+depuis(g)+".":"En attente de la première synchro du PC."}${S.file.length?"<br>"+S.file.length+" action(s) en attente de prise en compte par le PC.":""}</p>
     <div class="acts"><button class="btn" data-act-g="recharger">Synchroniser</button><button class="btn" data-act-g="deco">Déconnecter ce téléphone</button></div></div>
-   <p style="text-align:center;color:var(--faint);font-size:12px;margin:22px 0">Pirate2reco · par APSEV</p>`}
+   <p style="text-align:center;color:var(--faint);font-size:12px;margin:22px 0">Pirate2reco ${VERSION} · par APSEV</p>`}
 function majSync(){const b=$("#syncBtn");if(!b)return;b.classList.toggle("tourne",S.charge);const t=$("#syncTxt");
   if(t)t.textContent=S.erreur?"⚠":S.file.length?S.file.length+" en attente":""}
 function rendre(){
@@ -417,9 +418,10 @@ document.addEventListener("click",e=>{
     if(S.cfg&&window.scrollY<=0&&!e.target.closest(".nav,.player,.strip,.tabs,.chips"))mode="sync"},{passive:true});
   document.addEventListener("touchmove",e=>{if(!mode)return;dy=e.touches[0].clientY-y0;const dx=e.touches[0].clientX-x0;
     if(mode==="sync"&&Math.abs(dx)>Math.abs(dy)&&Math.abs(dx)>12){mode=null;return}
+    if(dy>0&&e.cancelable)e.preventDefault();   // bloque le rechargement natif de Chrome : c'est l'appli qui décide
     if(mode==="fiche"){const f=$("#fiche");if(dy>0){f.classList.add("glisse");f.style.transform=`translateY(${dy}px)`}}
     else{const p=$("#ptr");if(!p||S.charge)return;const d=Math.max(0,Math.min(dy*.5,100));p.className="ptr"+(d>SEUIL_SYNC?" pret":"");
-      p.style.opacity=Math.min(d/SEUIL_SYNC,1);p.style.transform=`translateY(${d-50}px) rotate(${d*3}deg)`}},{passive:true});
+      p.style.opacity=Math.min(d/SEUIL_SYNC,1);p.style.transform=`translateY(${d-50}px) rotate(${d*3}deg)`}},{passive:false});
   document.addEventListener("touchend",()=>{if(mode==="fiche"){const f=$("#fiche");f.classList.remove("glisse");f.style.transform="";if(dy>SEUIL_FICHE)fermerFiche()}
     else if(mode==="sync"){const p=$("#ptr");if(p){p.style.opacity="";p.style.transform="";
       if(dy*.5>SEUIL_SYNC&&!S.charge){p.className="ptr charge";charger()}else p.className="ptr retour"}}
@@ -444,7 +446,10 @@ lireFragment();rendre();charger();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)charger()});
 setInterval(()=>{if(!document.hidden&&(S.file.length||Date.now()-(S.dernier||0)>90000))charger()},30000);
 window.addEventListener("online",charger);
-if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+  const avait=!!navigator.serviceWorker.controller;   // nouvelle version installée → on la charge aussitôt
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(avait&&!window._recharge){window._recharge=1;location.reload()}});
+  navigator.serviceWorker.register("sw.js").then(r=>r.update()).catch(()=>{})}
 </script>
 </body>
 </html>
