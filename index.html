@@ -199,7 +199,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="2.0";
+const VERSION="2.1";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -219,6 +219,10 @@ const MENU=["buzzing","gems","comfort","dj"];
 const DEEP=["C'est beaucoup trop deep : même Internet ne sait rien sur cet artiste.","Trop underground pour avoir une bio. C'est plutôt bon signe.",
   "Aucune bio nulle part. Tu fais partie des premiers à écouter, profites-en.","Mystère total : pas de bio, juste la musique."];
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+/* tes playlists, de la plus proche à la moins proche du son du morceau (calculé par le PC) */
+function plProches(it){const pls=V.playlists||[],o=(V.proches||{})[it.id]||[];if(!o.length)return pls;
+  const r=new Map(o.map((id,k)=>[id,k]));
+  return pls.slice().sort((a,b)=>(r.has(a.id)?r.get(a.id):1e9)-(r.has(b.id)?r.get(b.id):1e9)).map(x=>({...x,proche:r.has(x.id)&&r.get(x.id)<2}))}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
 function toast(t){const e=$("#toast");if(!e)return;e.textContent=t;e.classList.add("on");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("on"),2600)}
@@ -408,7 +412,7 @@ function fiche(it,maj){
    ${it.source_url?`<div class="blk"><b>Source</b><a href="#" data-url="${esc(it.source_url)}">${esc(it.source_nom||"Lire")}</a></div>`:""}
    ${(V.playlists||[]).length&&!["live","une"].includes(it.section)&&it.trouve!==false?`<div class="acts"><button class="btn" data-act="pl">+ Ajouter à une playlist</button></div>
     <div class="plst" id="plst"><div class="plh">Le morceau de l'extrait sera ajouté par le PC dès que Pirate2reco y est ouvert.</div>
-     ${V.playlists.map(x=>`<button data-act="plp" data-plp="${esc(x.id)}">${esc(x.titre)}<span>${x.nb??""}</span></button>`).join("")}
+     ${plProches(it).map(x=>`<button data-act="plp" data-plp="${esc(x.id)}">${esc(x.titre)}${x.proche?'<i style="margin-left:auto;font-style:normal;color:var(--a1);font-size:11px;font-weight:700">PROCHE</i>':""}<span${x.proche?' style="margin-left:8px"':""}>${x.nb??""}</span></button>`).join("")}
      <div class="pln"><input id="plN" placeholder="Nouvelle playlist…" autocomplete="off"><button class="btn acc" data-act="plnew">Créer</button></div></div>`:""}
    <div class="acts"><button class="btn" data-act="like">${isLiked(it.id)?"♥ Aimé":"J'aime"}</button><button class="btn" data-act="no">${isNo(it.id)?"Annuler « Pas pour moi »":"Pas pour moi"}</button>
     ${it.instagram?`<button class="btn" data-url="${esc(it.instagram)}">Instagram</button>`:""}</div>
