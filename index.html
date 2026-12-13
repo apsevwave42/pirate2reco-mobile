@@ -93,6 +93,8 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 .s{color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .m{color:var(--faint);font-size:11.5px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m .bpm{color:#8ff0c4}
+.card.passe{opacity:.42;filter:saturate(.35)}
+.seg{max-width:100%;overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}.seg button{white-space:nowrap}
 .coeur{width:34px;height:34px;margin:-6px -6px 0 0;display:grid;place-items:center;color:var(--muted);flex:none}
 .coeur svg{width:19px;height:19px}.coeur.on{color:var(--a2)}
 .vide{border:1px dashed var(--line);border-radius:16px;padding:28px 18px;text-align:center;color:var(--muted);line-height:1.55;grid-column:1/-1}
@@ -197,7 +199,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="1.9";
+const VERSION="2.0";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -225,7 +227,7 @@ function fdate(d){if(!d)return"";const m=String(d).match(/^(\d{4})-(\d{2})(?:-(\
 function fjour(d){if(!d)return"";const x=new Date(d+"T12:00:00");return isNaN(x)?fdate(d):x.toLocaleDateString("fr-FR",{weekday:"short",day:"numeric",month:"short"})}
 function depuis(d){if(!d)return"";const s=(Date.now()-new Date(d))/1000;if(s<90)return"à l'instant";if(s<3600)return"il y a "+Math.round(s/60)+" min";if(s<86400)return"il y a "+Math.round(s/3600)+" h";return"le "+new Date(d).toLocaleDateString("fr-FR",{day:"numeric",month:"short"})}
 const typeFr=t=>({album:"Album",ep:"EP",single:"Single",track:"Track",concert:"Concert","dj set":"DJ set"}[String(t).toLowerCase()]||t||"Sortie");
-const auj=()=>new Date().toISOString().slice(0,10);
+const auj=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
 function ph(it){const h=hue(it.artiste);const ini=(it.artiste||"?").split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase();
   return `<div class="ph" style="background:linear-gradient(135deg,hsl(${h} 60% 35%),hsl(${(h+60)%360} 70% 22%))">${esc(ini)}</div>`}
@@ -313,7 +315,8 @@ function filtres(k,items,dj){
 function carte(it){const live=it.section==="live";const on=S.courant&&S.courant.id===it.id&&!$("#audio").paused;
   const m=live?`${esc(fjour(it.date))}${it.heure?" · "+esc(it.heure):""}${it.prix?" · "+esc(it.prix):""}<br>${esc(it.lieu||"")}`
     :`${esc(it.style||"")}${it.bpm?` · <span class="bpm">${esc(it.bpm)} BPM</span>`:""}`;
-  return `<div class="card" data-id="${esc(it.id)}"><div class="cover">${cov(it)}<span class="badge ${live?"live":""}">${esc(typeFr(it.type))}</span>
+  const passe=estPasse(it);
+  return `<div class="card${passe?" passe":""}" data-id="${esc(it.id)}"><div class="cover">${cov(it)}<span class="badge ${live&&!passe?"live":""}">${passe?"Passé":esc(typeFr(it.type))}</span>
     <button class="play" data-act="play" aria-label="Écouter l'extrait">${on?IC.pause:IC.play}</button></div>
     <div class="ct"><div><div class="t">${esc(it.titre)}</div><div class="s">${esc(it.artiste)}</div><div class="m"${live?' style="white-space:normal"':""}>${m}</div></div>
     <button class="coeur ${isLiked(it.id)?"on":""}" data-act="like" aria-label="J'aime">${isLiked(it.id)?IC.heartF:IC.heart}</button></div></div>`}
@@ -347,9 +350,18 @@ function installerCarrousel(){const c=$("#car");document.body.classList.toggle("
     $$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.sec===sec));const t=$(`.tab[data-sec="${sec}"]`);
     if(t){const b=$("#tabs");b.scrollTo({left:t.offsetLeft-(b.clientWidth-t.offsetWidth)/2,behavior:"smooth"})}}}
 window.addEventListener("resize",()=>{if($("#car"))installerCarrousel()});
-function pageLiked(){const tous=V.aime;const dj=tous.filter(x=>x.section==="dj"),ec=tous.filter(x=>x.section!=="dj");if(!dj.length)S.vueLiked="ecoute";
+const estPasse=it=>it&&it.section==="live"&&!!it.date&&String(it.date).slice(0,10)<auj();
+function ordreConcerts(v){const a=v.filter(x=>!estPasse(x)).sort((x,y)=>(x.date+(x.heure||"")).localeCompare(y.date+(y.heure||"")));
+  return a.concat(v.filter(estPasse).sort((x,y)=>String(y.date).localeCompare(String(x.date))))}
+function pageLiked(){const tous=V.aime;const dj=tous.filter(x=>x.section==="dj"),live=tous.filter(x=>x.section==="live"),ec=tous.filter(x=>x.section!=="dj"&&x.section!=="live");
+  if((S.vueLiked==="dj"&&!dj.length)||(S.vueLiked==="live"&&!live.length))S.vueLiked="ecoute";
+  const aVenir=live.filter(x=>!estPasse(x)).length;
+  const seg=dj.length||live.length?`<div class="seg"><button class="${S.vueLiked==="ecoute"?"on":""}" data-seg="ecoute">À écouter<span>${ec.length}</span></button>`
+    +(dj.length?`<button class="${S.vueLiked==="dj"?"on":""}" data-seg="dj">Dance Digging<span>${dj.length}</span></button>`:"")
+    +(live.length?`<button class="${S.vueLiked==="live"?"on":""}" data-seg="live">In Paris<span>${aVenir}</span></button>`:"")+`</div>`:"";
+  if(S.vueLiked==="live")return `<h1>Liked</h1>${seg}<div class="grid">${ordreConcerts(live).map(carte).join("")}</div>`;
   const v=(S.vueLiked==="dj"?dj:ec).slice().reverse();const k="liked_"+S.vueLiked;const f=filtres(k,v,S.vueLiked==="dj");
-  return `<h1>Liked</h1>${dj.length?`<div class="seg"><button class="${S.vueLiked==="ecoute"?"on":""}" data-seg="ecoute">À écouter<span>${ec.length}</span></button><button class="${S.vueLiked==="dj"?"on":""}" data-seg="dj">Dance Digging<span>${dj.length}</span></button></div>`:""}
+  return `<h1>Liked</h1>${seg}
    ${f.h}<div class="grid">${f.items.length?f.items.map(carte).join(""):`<div class="vide">Touche le cœur d'une reco pour la retrouver ici.</div>`}</div>`}
 const BL=[["connus","Artistes exclus"],["trop_connus","Too mainstream"],["pas_pour_moi","Pas pour moi"],["ignores","Artistes non suivis"]];
 function pagePlus(){const L=V.liste_noire;const g=S.etat&&S.etat.genere_le;
