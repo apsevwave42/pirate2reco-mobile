@@ -199,7 +199,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="2.1";
+const VERSION="2.2";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -220,7 +220,7 @@ const DEEP=["C'est beaucoup trop deep : même Internet ne sait rien sur cet arti
   "Aucune bio nulle part. Tu fais partie des premiers à écouter, profites-en.","Mystère total : pas de bio, juste la musique."];
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 /* tes playlists, de la plus proche à la moins proche du son du morceau (calculé par le PC) */
-function plProches(it){const pls=V.playlists||[],o=(V.proches||{})[it.id]||[];if(!o.length)return pls;
+function plProches(it){const pls=V.playlists||[],ids=new Set(pls.map(x=>x.id)),o=((V.proches||{})[it.id]||[]).filter(id=>ids.has(id));if(!o.length)return pls;
   const r=new Map(o.map((id,k)=>[id,k]));
   return pls.slice().sort((a,b)=>(r.has(a.id)?r.get(a.id):1e9)-(r.has(b.id)?r.get(b.id):1e9)).map(x=>({...x,proche:r.has(x.id)&&r.get(x.id)<2}))}
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
