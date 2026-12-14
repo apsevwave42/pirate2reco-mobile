@@ -199,7 +199,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="2.3";
+const VERSION="2.4";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -212,7 +212,9 @@ const IC={
  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
 };
 const LABELS={buzzing:"Buzzing",gems:"Hidden Gems",artistes:"From Your Artists",comfort:"Comfort Zone",live:"In Paris",dj:"Dance Digging"};
-const ORDRE=["buzzing","gems","artistes","comfort","live","dj"];
+const ORDRE_TOUS=["buzzing","gems","artistes","comfort","live","dj"];
+let ORDRE=ORDRE_TOUS.slice();     // sans « Dance Digging » si le profil dit « pas DJ »
+const estApple=()=>(S.etat||{}).service==="apple";
 const ROWS=[["buzzing","À écouter absolument"],["gems","Pépites"],["artistes","Nouveautés de tes artistes"],["comfort","Hors de ta zone de confort"],["live","Ce mois-ci à Paris"],["dj","Pour ton prochain set"]];
 const EXTRA={buzzing:"Pourquoi ça buzze",gems:"À quel point c'est confidentiel",comfort:"Ta porte d'entrée",artistes:"Accueil critique",dj:"Moment du set",live:"À savoir"};
 const MENU=["buzzing","gems","comfort","dj"];
@@ -338,7 +340,7 @@ function pageHome(){
     ${u.resume?`<p>${esc(u.resume)}</p>`:""}${u.pourquoi?`<div class="hype">${esc(u.pourquoi)}</div>`:""}
     <div class="acts"><button class="btn acc" data-url="${esc(u.source_url)}">Lire sur ${esc(u.source_nom||"la source")}</button>${u.video_url?`<button class="btn" data-url="${esc(u.video_url)}">${IC.play}Vidéo</button>`:""}</div></div></div>`;
     const autres=news.slice(1,4);if(autres.length)h+=`<div class="row"><div class="row-h"><h3>Ça fait parler aussi</h3></div>${autres.map(n=>`<div class="news" data-url="${esc(n.source_url)}"><div class="nv" style="${n.pochette?`background-image:url('${esc(n.pochette)}')`:""}">${n.pochette?"":ph(n)}</div><div><small>${esc(n.type)}</small><b>${esc(n.titre)}</b><span>${esc(n.artiste)} · ${esc(n.source_nom||"")}</span></div></div>`).join("")}</div>`}
-  for(const[sec,t]of ROWS){const v=visibles(sec).slice(0,10);if(!v.length)continue;
+  for(const[sec,t]of ROWS){if(sec==="dj"&&(S.etat||{}).dj===false)continue;const v=visibles(sec).slice(0,10);if(!v.length)continue;
     h+=`<div class="row"><div class="row-h"><h3>${t}</h3><button data-go="${sec}">Tout voir</button></div><div class="strip">${v.map(carte).join("")}</div></div>`}
   if(!u&&!ROWS.some(([s])=>visibles(s).length))h+=`<div class="vide" style="margin-top:20px">${S.vierge?"<b>Presque prêt.</b><br>Les recos arriveront dès que le PC aura fait sa première synchro (Pirate2reco ouvert).":"<b>Rien pour l'instant.</b><br>Lance une recherche depuis l'onglet Plus."}</div>`;
   return h}
@@ -385,6 +387,7 @@ function majSync(){const b=$("#syncBtn");if(!b)return;b.classList.toggle("tourne
 function rendre(){
   if(!S.cfg){$("#app").innerHTML=pageSetup();return}
   V=vue();const y=window.scrollY;
+  ORDRE=(S.etat||{}).dj===false?ORDRE_TOUS.filter(x=>x!=="dj"):ORDRE_TOUS.slice();if(!ORDRE.includes(S.sec))S.sec=ORDRE[0];
   if(!$("#main")){$("#app").innerHTML=`<div class="top"><img src="coeur.png" alt=""><b>Pirate<em>2</em>reco</b><div class="sync"><span id="syncTxt"></span><button id="syncBtn" data-act-g="recharger" aria-label="Synchroniser">${IC.sync}</button></div></div>
     <main id="main"></main>
     <div class="player" id="player"><div class="pc" id="plC"></div><div class="pi"><div class="t" id="plT"></div><div class="s" id="plS"></div></div><button class="pp" id="plPP">${IC.pause}</button><i class="bar" id="plBar"></i></div>
@@ -409,7 +412,7 @@ function fiche(it,maj){
    <div class="kv">${kv}</div>${it.note?`<div class="gold">★ ${esc(it.note)}</div>`:""}
    ${it.section==="live"&&!it.track_id&&it.soundcloud?"":lecteurFiche(it)}${scPlayer(it)}
    <div class="acts">${live&&it.billetterie?`<button class="btn acc" data-url="${esc(it.billetterie)}">Prendre une place</button>`:""}
-    <button class="btn" data-act="open">${live?(it.lien_artiste?"L'artiste sur Deezer":it.soundcloud?"Ouvrir SoundCloud":"Chercher sur Deezer"):"Ouvrir dans Deezer"}</button></div>
+    <button class="btn" data-act="open">${estApple()?(live?"L'artiste sur Apple Music":"Ouvrir dans Apple Music"):live?(it.lien_artiste?"L'artiste sur Deezer":it.soundcloud?"Ouvrir SoundCloud":"Chercher sur Deezer"):"Ouvrir dans Deezer"}</button></div>
    <div class="blk"><b>Pourquoi cette reco ?</b>${esc(it.pourquoi||"—")}</div>${it.extra&&EXTRA[it.section]?`<div class="blk"><b>${EXTRA[it.section]}</b>${esc(it.extra)}</div>`:""}
    ${"bio" in it?`<div class="blk"><b>L'artiste</b>${it.bio?esc(it.bio):`<i style="color:var(--muted)">${DEEP[hue(it.artiste)%DEEP.length]}</i>`}</div>`:""}
    ${it.source_url?`<div class="blk"><b>Source</b><a href="#" data-url="${esc(it.source_url)}">${esc(it.source_nom||"Lire")}</a></div>`:""}
@@ -471,6 +474,9 @@ function majPlay(){majLecteurFiche();const on=!audio.paused;const pp=$("#plPP");
 audio.addEventListener("play",majPlay);audio.addEventListener("pause",majPlay);audio.addEventListener("ended",majPlay);
 audio.addEventListener("timeupdate",()=>{const b=$("#plBar");if(b)b.style.width=(audio.duration?audio.currentTime/audio.duration*100:0)+"%";majLecteurFiche()});
 audio.addEventListener("loadedmetadata",majLecteurFiche);
+/* Apple Music : lien trouvé par le PC, sinon la recherche Apple Music sur l'artiste et le titre */
+function lienApple(it){const live=it.section==="live";if(it.lien_apple&&!live)return it.lien_apple;
+  const q=live?(it.dj_conseille||it.artiste):(it.artiste+" "+it.titre);return "https://music.apple.com/"+((S.etat||{}).pays||"fr")+"/search?term="+encodeURIComponent(q)}
 function ouvrirUrl(url){if(!url)return;
   const m=String(url).match(/^https?:\/\/(?:www\.)?deezer\.com\/(.+)$/);
   if(m&&/android/i.test(navigator.userAgent)){location.href="intent://www.deezer.com/"+m[1]+"#Intent;scheme=https;package=deezer.android.app;S.browser_fallback_url="+encodeURIComponent(url)+";end";return}
@@ -502,7 +508,7 @@ document.addEventListener("click",e=>{
   const b=t.closest("[data-act]");const act=b?b.dataset.act:(holder.classList.contains("card")?"fiche":null);
   if(act==="play")jouer(it);
   else if(act==="fiche")fiche(it);
-  else if(act==="open")ouvrirUrl(it.lien||it.lien_artiste);
+  else if(act==="open")ouvrirUrl(estApple()?lienApple(it):(it.lien||it.lien_artiste));
   else if(act==="like"){const v=isLiked(it.id)?"":"aime";action({type:"avis",item:it.id,valeur:v,copie:v?{...it}:null});toast(v?"Ajouté à Liked":"Retiré de Liked")}
   else if(act==="no"){const v=isNo(it.id)?"":"pas_pour_moi";action({type:"avis",item:it.id,valeur:v});toast(v?"Noté : Claude évitera ce genre de choses":"Avis retiré");if(v)fermerFiche()}
   else if(act==="ecoute"||act==="mainstream"){action({type:"remplacer",item:it.id,raison:act});fermerFiche();toast(act==="ecoute"?"Déjà écouté : le PC va proposer autre chose":"Trop mainstream : le PC va chercher plus pointu")}
