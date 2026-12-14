@@ -199,7 +199,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="2.2";
+const VERSION="2.3";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -235,7 +235,10 @@ const auj=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()
 function hue(s){let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h}
 function ph(it){const h=hue(it.artiste);const ini=(it.artiste||"?").split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase();
   return `<div class="ph" style="background:linear-gradient(135deg,hsl(${h} 60% 35%),hsl(${(h+60)%360} 70% 22%))">${esc(ini)}</div>`}
-const cov=it=>it.pochette?`<img src="${esc(it.pochette)}" loading="lazy" alt="" onerror="this.style.visibility='hidden'">`:ph(it);
+/* pochettes : une image déjà affichée une fois est réaffichée tout de suite (pas de « lazy »), sinon elle clignote
+   à chaque changement de page, le temps que le navigateur la recharge */
+const VUES=new Set();
+const cov=it=>it.pochette?`<img src="${esc(it.pochette)}" ${VUES.has(it.pochette)?"":'loading="lazy" '}alt="" onload="VUES.add(this.getAttribute('src'))" onerror="this.style.visibility='hidden'">`:ph(it);
 const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function nouvelId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
@@ -412,7 +415,7 @@ function fiche(it,maj){
    ${it.source_url?`<div class="blk"><b>Source</b><a href="#" data-url="${esc(it.source_url)}">${esc(it.source_nom||"Lire")}</a></div>`:""}
    ${(V.playlists||[]).length&&!["live","une"].includes(it.section)&&it.trouve!==false?`<div class="acts"><button class="btn" data-act="pl">+ Ajouter à une playlist</button></div>
     <div class="plst" id="plst"><div class="plh">Le morceau de l'extrait sera ajouté par le PC dès que Pirate2reco y est ouvert.</div>
-     ${plProches(it).map(x=>`<button data-act="plp" data-plp="${esc(x.id)}">${esc(x.titre)}${x.proche?'<i style="margin-left:auto;font-style:normal;color:var(--a1);font-size:11px;font-weight:700">PROCHE</i>':""}<span${x.proche?' style="margin-left:8px"':""}>${x.nb??""}</span></button>`).join("")}
+     ${plProches(it).map(x=>`<button data-act="plp" data-plp="${esc(x.id)}">${esc(x.titre)}<span>${x.nb??""}</span></button>`).join("")}
      <div class="pln"><input id="plN" placeholder="Nouvelle playlist…" autocomplete="off"><button class="btn acc" data-act="plnew">Créer</button></div></div>`:""}
    <div class="acts"><button class="btn" data-act="like">${isLiked(it.id)?"♥ Aimé":"J'aime"}</button><button class="btn" data-act="no">${isNo(it.id)?"Annuler « Pas pour moi »":"Pas pour moi"}</button>
     ${it.instagram?`<button class="btn" data-url="${esc(it.instagram)}">Instagram</button>`:""}</div>
@@ -515,6 +518,10 @@ document.addEventListener("click",e=>{
    - page générale tout en haut : tirer vers le bas synchronise
    - glisser à gauche / à droite : page suivante / précédente (Pour toi · Découvrir · Liked · Plus) */
 const PAGES=["home","decouvrir","liked","plus"];
+/* attend (au plus 150 ms) que les pochettes visibles de la nouvelle page soient prêtes avant de l'afficher */
+function imagesPretes(){const h=innerHeight,w=innerWidth;
+  const imgs=$$("#main img").filter(i=>{const r=i.getBoundingClientRect();return r.bottom>0&&r.top<h&&r.right>0&&r.left<w});
+  return Promise.race([Promise.all(imgs.map(i=>(i.decode?i.decode():Promise.resolve()).catch(()=>{}))),new Promise(r=>setTimeout(r,150))])}
 function glisserVers(sens){
   let changer=null;
   {const i=PAGES.indexOf(S.page)+sens;if(i<0||i>=PAGES.length)return false;
@@ -522,7 +529,7 @@ function glisserVers(sens){
   const fin=()=>{};
   const m=$("#main");
   if(document.startViewTransition){document.documentElement.style.setProperty("--sens",sens);
-    const vt=document.startViewTransition(()=>{m.style.transform="";m.style.willChange="";changer();fin()});[vt.ready,vt.updateCallbackDone,vt.finished].forEach(x=>x.catch(()=>{}))}
+    const vt=document.startViewTransition(()=>{m.style.transform="";m.style.willChange="";changer();fin();return imagesPretes()});[vt.ready,vt.updateCallbackDone,vt.finished].forEach(x=>x.catch(()=>{}))}
   else{m.style.transform="";m.style.willChange="";changer();fin()}
   return true}
 (()=>{let mode=null,peutNav=false,peutSync=false,dansCar=false,x0=0,y0=0,dx=0,dy=0;const SEUIL_FICHE=110,SEUIL_SYNC=70,SEUIL_NAV=70;
