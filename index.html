@@ -199,7 +199,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="2.5";
+const VERSION="2.6";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -245,7 +245,7 @@ const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function nouvelId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
 /* ============================================================ état */
-const S={cfg:ls.get("p2r_cfg",null),etat:ls.get("p2r_etat",null),file:ls.get("p2r_file",[]),page:ls.get("p2r_page","home"),sec:ls.get("p2r_sec","buzzing"),
+const S={vueLive:ls.get("p2r_live","decouverte"),cfg:ls.get("p2r_cfg",null),etat:ls.get("p2r_etat",null),file:ls.get("p2r_file",[]),page:ls.get("p2r_page","home"),sec:ls.get("p2r_sec","buzzing"),
   filtre:{},fg:{},plus:{},vueLiked:"ecoute",charge:false,erreur:"",courant:null};
 let V=null;  // état affiché = état du PC + actions pas encore prises en compte
 function vue(){
@@ -344,11 +344,12 @@ function pageHome(){
     h+=`<div class="row"><div class="row-h"><h3>${t}</h3><button data-go="${sec}">Tout voir</button></div><div class="strip">${v.map(carte).join("")}</div></div>`}
   if(!u&&!ROWS.some(([s])=>visibles(s).length))h+=`<div class="vide" style="margin-top:20px">${S.vierge?"<b>Presque prêt.</b><br>Les recos arriveront dès que le PC aura fait sa première synchro (Pirate2reco ouvert).":"<b>Rien pour l'instant.</b><br>Lance une recherche depuis l'onglet Plus."}</div>`;
   return h}
-function panneau(sec){const all=visibles(sec);const f=filtres(sec,all,sec==="dj");const label=sec==="dj"?"Nouveau digging":"Actualiser";
-  return `<div class="panneau" data-pan="${sec}"><div class="sechead"><p>${V.maj&&V.maj[sec]?"Mis à jour "+depuis(V.maj[sec]):""}</p><button class="btn" data-refresh="${sec}">${label}</button></div>
-   ${f.h}<div class="grid">${f.items.length?f.items.map(carte).join(""):`<div class="vide">Rien ici pour l'instant.</div>`}</div>${sec==="live"?tesArtistesParis():""}</div>`}
-function tesArtistesParis(){const l=visibles("live_artistes");if(!l.length)return "";
-  return `<div class="sechead" style="margin-top:22px"><p><b style="color:var(--text);font-size:15px">Tes artistes à Paris</b><br>Leurs dates à venir, sans limite de date ni de prix</p></div><div class="grid">${l.map(carte).join("")}</div>`}
+function panneau(sec){const src=sec==="live"&&S.vueLive==="artistes"?"live_artistes":sec;
+  const all=visibles(src);const f=filtres(src,all,sec==="dj");const label=sec==="dj"?"Nouveau digging":"Actualiser";
+  const seg=sec==="live"?`<div class="seg"><button class="${src==="live"?"on":""}" data-lseg="decouverte">Découverte<span>${visibles("live").length}</span></button><button class="${src==="live_artistes"?"on":""}" data-lseg="artistes">Tes artistes<span>${visibles("live_artistes").length}</span></button></div>`:"";
+  const vide=src==="live_artistes"?"Aucune date à venir pour tes artistes pour l'instant.":"Rien ici pour l'instant.";
+  return `<div class="panneau" data-pan="${sec}"><div class="sechead"><p>${V.maj&&V.maj[src]?"Mis à jour "+depuis(V.maj[src]):""}</p><button class="btn" data-refresh="${sec}">${label}</button></div>
+   ${seg}${f.h}<div class="grid">${f.items.length?f.items.map(carte).join(""):`<div class="vide">${vide}</div>`}</div></div>`}
 function pageDecouvrir(){
   return `<div class="tabs" id="tabs">${ORDRE.map(s=>`<button class="tab ${s===S.sec?"on":""}" data-sec="${s}">${LABELS[s]}</button>`).join("")}</div>${bandeauEnCours()}
    <div class="carrousel" id="car">${ORDRE.map(panneau).join("")}</div>`}
@@ -503,6 +504,7 @@ document.addEventListener("click",e=>{
   const tab=t.closest("[data-sec]");if(tab){const c=$("#car");const i=ORDRE.indexOf(tab.dataset.sec);
     if(c)c.scrollTo({left:i*c.clientWidth,behavior:"smooth"});else{S.sec=tab.dataset.sec;ls.set("p2r_sec",S.sec);rendre()}return}
   const seg=t.closest("[data-seg]");if(seg){S.vueLiked=seg.dataset.seg;rendre();return}
+  const lseg=t.closest("[data-lseg]");if(lseg){S.vueLive=lseg.dataset.lseg;ls.set("p2r_live",S.vueLive);rendre();return}
   const ch=t.closest(".chip[data-k]");if(ch){const k=ch.dataset.k;if(ch.dataset.plus)S.plus[k+ch.dataset.plus]=!S.plus[k+ch.dataset.plus];
     else if("g" in ch.dataset){S.fg[k]=ch.dataset.g||null;S.filtre[k]=null}else if("f" in ch.dataset)S.filtre[k]=ch.dataset.f||null;rendre();return}
   const bl=t.closest("[data-bl]");if(bl){action({type:"retirer",liste:bl.dataset.bl,valeur:bl.dataset.v});toast("Retiré de la blacklist");return}
