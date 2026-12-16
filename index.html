@@ -199,7 +199,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="2.4";
+const VERSION="2.5";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -265,7 +265,7 @@ function trouver(id){if(!V)return null;for(const l of Object.values(V.recos))for
 const isLiked=id=>V.aime.some(x=>x.id===id), isNo=id=>V.pas_pour_moi.includes(id);
 const nom=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 function visibles(sec){let it=(V.recos[sec]||[]).filter(x=>!isNo(x.id));
-  if(sec==="artistes"){const b=new Set((V.recos.buzzing||[]).map(x=>nom(x.artiste)));it=it.filter(x=>!b.has(nom(x.artiste)))}if(sec==="live"){const a=auj();it=it.filter(x=>!x.date||x.date>=a)}return it}
+  if(sec==="artistes"){const b=new Set((V.recos.buzzing||[]).map(x=>nom(x.artiste)));it=it.filter(x=>!b.has(nom(x.artiste)))}if(sec==="live"||sec==="live_artistes"){const a=auj();it=it.filter(x=>!x.date||x.date>=a)}return it}
 
 /* ============================================================ GitHub */
 async function gh(chemin,opt={}){
@@ -346,7 +346,9 @@ function pageHome(){
   return h}
 function panneau(sec){const all=visibles(sec);const f=filtres(sec,all,sec==="dj");const label=sec==="dj"?"Nouveau digging":"Actualiser";
   return `<div class="panneau" data-pan="${sec}"><div class="sechead"><p>${V.maj&&V.maj[sec]?"Mis à jour "+depuis(V.maj[sec]):""}</p><button class="btn" data-refresh="${sec}">${label}</button></div>
-   ${f.h}<div class="grid">${f.items.length?f.items.map(carte).join(""):`<div class="vide">Rien ici pour l'instant.</div>`}</div></div>`}
+   ${f.h}<div class="grid">${f.items.length?f.items.map(carte).join(""):`<div class="vide">Rien ici pour l'instant.</div>`}</div>${sec==="live"?tesArtistesParis():""}</div>`}
+function tesArtistesParis(){const l=visibles("live_artistes");if(!l.length)return "";
+  return `<div class="sechead" style="margin-top:22px"><p><b style="color:var(--text);font-size:15px">Tes artistes à Paris</b><br>Leurs dates à venir, sans limite de date ni de prix</p></div><div class="grid">${l.map(carte).join("")}</div>`}
 function pageDecouvrir(){
   return `<div class="tabs" id="tabs">${ORDRE.map(s=>`<button class="tab ${s===S.sec?"on":""}" data-sec="${s}">${LABELS[s]}</button>`).join("")}</div>${bandeauEnCours()}
    <div class="carrousel" id="car">${ORDRE.map(panneau).join("")}</div>`}
@@ -477,7 +479,7 @@ audio.addEventListener("loadedmetadata",majLecteurFiche);
 /* Apple Music : lien trouvé par le PC, sinon la recherche Apple Music sur l'artiste et le titre */
 function lienApple(it){const live=it.section==="live";if(it.lien_apple&&!live)return it.lien_apple;
   const q=live?(it.dj_conseille||it.artiste):(it.artiste+" "+it.titre);return "https://music.apple.com/"+((S.etat||{}).pays||"fr")+"/search?term="+encodeURIComponent(q)}
-function ouvrirUrl(url){if(!url)return;
+function ouvrirUrl(url){if(!url)return;if(!audio.paused)audio.pause();
   const m=String(url).match(/^https?:\/\/(?:www\.)?deezer\.com\/(.+)$/);
   if(m&&/android/i.test(navigator.userAgent)){location.href="intent://www.deezer.com/"+m[1]+"#Intent;scheme=https;package=deezer.android.app;S.browser_fallback_url="+encodeURIComponent(url)+";end";return}
   window.open(url,"_blank","noopener")}
