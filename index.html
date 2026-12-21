@@ -200,7 +200,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="2.7";
+const VERSION="2.8";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -241,7 +241,25 @@ function ph(it){const h=hue(it.artiste);const ini=(it.artiste||"?").split(/\s+/)
 /* pochettes : une image déjà affichée une fois est réaffichée tout de suite (pas de « lazy »), sinon elle clignote
    à chaque changement de page, le temps que le navigateur la recharge */
 const VUES=new Set();
-const cov=it=>it.pochette?`<img src="${esc(it.pochette)}" ${VUES.has(it.pochette)?"":'loading="lazy" '}alt="" onload="VUES.add(this.getAttribute('src'))" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display=''">${ph(it).replace('style="','style="display:none;')}`:ph(it);
+/* sur le téléphone, des pochettes en 500 × 500 (au lieu de 1000) : 4 fois moins de mémoire et de données */
+const petite=u=>String(u||"").replace(/\/(\d{3,4})x\1-000000-80-0-0\.jpg$/,"/500x500-000000-80-0-0.jpg");
+/* une pochette qui ne charge pas est réessayée une fois, un peu plus tard ; sinon, les initiales de l'artiste */
+function imgErr(i){if(!i.dataset.r){i.dataset.r="1";const s=i.getAttribute("src");setTimeout(()=>{i.src=s+(s.includes("?")?"&":"?")+"r=1"},700+Math.random()*1800);return}
+  i.style.display="none";if(i.nextElementSibling)i.nextElementSibling.style.display="";try{ls.set("p2r_imgerr",(ls.get("p2r_imgerr",0)||0)+1);ls.set("p2r_imgder",i.getAttribute("src"))}catch(e){}}
+/* diagnostic des pochettes (page Plus) : distingue un blocage réseau d'un problème d'affichage */
+async function diagPochettes(){const el=$("#diagPoch");if(!el)return;el.textContent="Test en cours…";
+  const it=Object.values((S.etat&&S.etat.recos)||{}).flat().find(x=>x&&x.pochette&&x.pochette.includes("dzcdn"));
+  const u=(ls.get("p2r_imgder","")||"").replace(/[?&]r=1$/,"")||(it?petite(it.pochette):"");
+  if(!u){el.textContent="Aucune pochette Deezer à tester.";return}
+  const img=src=>new Promise(r=>{const i=new Image();const t=setTimeout(()=>r("délai dépassé"),12000);i.onload=()=>{clearTimeout(t);r("OK "+i.naturalWidth+" px")};i.onerror=()=>{clearTimeout(t);r("échec")};i.src=src});
+  const res=[];
+  res.push("Image : "+await img(u+(u.includes("?")?"&":"?")+"d="+Date.now()));
+  try{await fetch(u,{mode:"no-cors",cache:"no-store"});res.push("Réseau : joignable")}catch(e){res.push("Réseau : bloqué ("+(e.message||e)+")")}
+  res.push("Échecs comptés : "+(ls.get("p2r_imgerr",0)||0));res.push("Adresse : "+u.replace(/^https?:\/\//,"").slice(0,60)+"…");
+  res.push("Mode : "+(matchMedia("(display-mode: standalone)").matches?"appli installée":"onglet Chrome")+" · "+(navigator.connection&&navigator.connection.saveData?"économiseur de données ON":"économiseur OFF"));
+  el.innerHTML=res.map(esc).join("<br>")}
+const cov=it=>{if(!it.pochette)return ph(it);const u=petite(it.pochette);
+  return `<img src="${esc(u)}" ${VUES.has(u)?"":'loading="lazy" '}alt="" onload="VUES.add(this.getAttribute('src'))" onerror="imgErr(this)">${ph(it).replace('style="','style="display:none;')}`};
 const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function nouvelId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
@@ -385,6 +403,8 @@ function pagePlus(){const L=V.liste_noire;const g=S.etat&&S.etat.genere_le;
    ${BL.map(([k,t])=>{const v=(L[k]||[]).slice().reverse();return `<div class="panel"><h3>${t} <span style="color:var(--faint);font-size:13px">${v.length||""}</span></h3>${v.length?v.map(e=>`<div class="bl"><b>${esc(e.titre)}</b><span>${e.le?esc(fdate(e.le)):""}</span><button class="btn" data-bl="${k}" data-v="${esc(e.valeur)}">Retirer</button></div>`).join(""):'<p class="sub">Rien pour l\'instant.</p>'}</div>`}).join("")}
    <div class="panel"><h3>Synchronisation</h3><p class="sub">${g?"Dernières recos reçues du PC "+depuis(g)+".":"En attente de la première synchro du PC."}${S.file.length?"<br>"+S.file.length+" action(s) en attente de prise en compte par le PC.":""}</p>
     <div class="acts"><button class="btn" data-act-g="recharger">Synchroniser</button><button class="btn" data-act-g="deco">Déconnecter ce téléphone</button></div></div>
+   <div class="panel"><h3>Pochettes</h3><p class="sub" id="diagPoch">Si les pochettes ne s'affichent pas, ce test dit pourquoi.</p>
+    <div class="acts"><button class="btn" data-act-g="diagpoch">Tester les pochettes</button></div></div>
    <p style="text-align:center;color:var(--faint);font-size:12px;margin:22px 0">Pirate2reco ${VERSION} · par APSEV</p>`}
 function majSync(){const b=$("#syncBtn");if(!b)return;b.classList.toggle("tourne",S.charge);const t=$("#syncTxt");
   if(t)t.textContent=S.erreur?"⚠":S.file.length?S.file.length+" en attente":""}
@@ -494,7 +514,8 @@ document.addEventListener("click",e=>{
   const g=t.closest("[data-act-g]");if(g){const a=g.dataset.actG;
     if(a==="recharger")charger();
     if(a==="deco"&&confirm("Déconnecter ce téléphone de Pirate2reco ?")){ls.del("p2r_cfg");ls.del("p2r_etat");ls.del("p2r_file");S.cfg=null;S.etat=null;S.file=[];$("#app").innerHTML="";rendre()}
-    if(a==="setup")setupManuel();return}
+    if(a==="setup")setupManuel();
+    if(a==="diagpoch")diagPochettes();return}
   if(t.closest("#plPP")){if(audio.src)audio.paused?audio.play():audio.pause();return}
   if(t.closest("#player")&&S.courant){fiche(S.courant);return}
   const ref=t.closest("[data-refresh]");if(ref){const s=ref.dataset.refresh;
