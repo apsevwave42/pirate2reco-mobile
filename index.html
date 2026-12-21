@@ -82,6 +82,7 @@ h3{font-size:19px;letter-spacing:-.3px;margin:0}
 .card{min-width:0;position:relative}
 .cover{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:var(--surface2);box-shadow:0 8px 20px #0007}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
+.lbl-lien{color:inherit;text-decoration:underline;text-decoration-color:#ffffff50;text-underline-offset:3px}
 .ph{width:100%;height:100%;display:grid;place-items:center;font-weight:800;font-size:28px;color:#ffffffcc}
 .badge{position:absolute;left:7px;top:7px;background:#000000c0;padding:3px 7px;border-radius:6px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
 .badge.live{background:var(--grad)}
@@ -199,7 +200,7 @@ body.joue .panneau{padding-bottom:92px}
 <audio id="audio" preload="none"></audio>
 <script>
 "use strict";
-const VERSION="2.6";
+const VERSION="2.7";
 /* ============================================================ outils */
 const IC={
  play:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></svg>',
@@ -240,7 +241,7 @@ function ph(it){const h=hue(it.artiste);const ini=(it.artiste||"?").split(/\s+/)
 /* pochettes : une image déjà affichée une fois est réaffichée tout de suite (pas de « lazy »), sinon elle clignote
    à chaque changement de page, le temps que le navigateur la recharge */
 const VUES=new Set();
-const cov=it=>it.pochette?`<img src="${esc(it.pochette)}" ${VUES.has(it.pochette)?"":'loading="lazy" '}alt="" onload="VUES.add(this.getAttribute('src'))" onerror="this.style.visibility='hidden'">`:ph(it);
+const cov=it=>it.pochette?`<img src="${esc(it.pochette)}" ${VUES.has(it.pochette)?"":'loading="lazy" '}alt="" onload="VUES.add(this.getAttribute('src'))" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display=''">${ph(it).replace('style="','style="display:none;')}`:ph(it);
 const cap=t=>t?t[0].toUpperCase()+t.slice(1):t;
 function nouvelId(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
@@ -409,7 +410,7 @@ function go(p){S.page=p;ls.set("p2r_page",p);rendre();window.scrollTo(0,0)}
 function fiche(it,maj){
   const live=it.section==="live";S.ficheId=it.id;
   const kv=live?`<span>Date</span><b>${esc(fjour(it.date))}${it.heure?" à "+esc(it.heure):""}</b><span>Lieu</span><b>${esc(it.lieu||"—")}${it.arrondissement?" · "+esc(it.arrondissement):""}</b>${it.line_up?`<span>Line-up</span><b>${esc(it.line_up)}</b>`:""}${it.dj_conseille?`<span>À ne pas rater</span><b>${esc(it.dj_conseille)}</b>`:""}${it.prix?`<span>Prix</span><b>${esc(it.prix)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>`
-    :`<span>Format</span><b>${esc(typeFr(it.type))}</b><span>Sortie</span><b>${esc(fdate(it.date))||"—"}</b>${it.label?`<span>Label</span><b>${esc(it.label)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>${it.bpm?`<span>Tempo</span><b>${esc(it.bpm)} BPM</b>`:""}${it.piste_conseillee?`<span>Commencer par</span><b>${esc(it.piste_conseillee)}</b>`:""}${it.piste_extrait&&it.type!=="track"&&it.piste_extrait!==it.titre?`<span>Extrait</span><b>${esc(it.piste_extrait)}</b>`:""}`;
+    :`<span>Format</span><b>${esc(typeFr(it.type))}</b><span>Sortie</span><b>${esc(fdate(it.date))||"—"}</b>${it.label?`<span>Label</span><b>${it.label_url?`<a href="#" class="lbl-lien" data-url="${esc(it.label_url)}">${esc(it.label)}</a>`:esc(it.label)}</b>`:""}<span>Style</span><b>${esc(it.style||"—")}</b>${it.bpm?`<span>Tempo</span><b>${esc(it.bpm)} BPM</b>`:""}${it.piste_conseillee?`<span>Commencer par</span><b>${esc(it.piste_conseillee)}</b>`:""}${it.piste_extrait&&it.type!=="track"&&it.piste_extrait!==it.titre?`<span>Extrait</span><b>${esc(it.piste_extrait)}</b>`:""}`;
   const menu=MENU.includes(it.section)&&(V.recos[it.section]||[]).some(x=>x.id===it.id);
   $("#fiche").innerHTML=`<div class="poignee"></div><div class="fh"><div class="fc">${cov(it)}</div><div style="min-width:0"><div class="kick">${esc(LABELS[it.section]||"")}</div><h2>${esc(it.titre)}</h2><div class="who">${esc(it.artiste)}</div></div></div>
    <div class="kv">${kv}</div>${it.note?`<div class="gold">★ ${esc(it.note)}</div>`:""}
